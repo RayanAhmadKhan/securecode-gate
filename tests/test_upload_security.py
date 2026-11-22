@@ -3,7 +3,7 @@
 Two groups:
 1. Generator checks (run now): each generated ZIP really has the property it is meant to test,
    so a passing upload test later means the defence works, not that the fixture was harmless.
-2. API checks (xfail until Member A's upload module lands): every malicious ZIP is rejected
+2. API checks (xfail until Rayan's upload module lands): every malicious ZIP is rejected
    with the stable error code from docs/contracts.md, the scan row is stored as 'rejected',
    a `scan.rejected` audit event is written, and no extracted files are left behind.
    `strict=True`: once the endpoint works these XPASS and fail, reminding us to remove the marker.
@@ -130,10 +130,10 @@ def test_generated_python_content_is_harmless(zips) -> None:
                     assert not any(b in content for b in banned), (key, info.filename)
 
 
-# --- 2. the upload API rejects each one (pending Member A's upload module) ---------------------
+# --- 2. the upload API rejects each one (pending Rayan's upload module) ---------------------
 
 PENDING = pytest.mark.xfail(
-    reason="POST /api/scans returns 501 until Member A's upload module lands (Day 2)",
+    reason="POST /api/scans returns 501 until Rayan's upload module lands (planned)",
     strict=True,
 )
 

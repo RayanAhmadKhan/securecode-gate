@@ -1,4 +1,4 @@
-"""Admin endpoints (Member A). Stubs, but the whole router is admin-only — see docs/contracts.md."""
+"""Admin endpoints (Rayan). Stubs, but the whole router is admin-only — see docs/contracts.md."""
 from fastapi import APIRouter, Depends
 
 from backend.app.auth.dependencies import require_role

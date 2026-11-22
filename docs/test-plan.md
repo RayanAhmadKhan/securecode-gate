@@ -1,10 +1,10 @@
 # SecureCode Gate — Test Plan
 
-Owner: Member Ghulam (QA). "Actual" and "Pass/Fail" are updated whenever a test lands or the suite is
+Owner: Ghulam Dastgir (QA). "Actual" and "Pass/Fail" are updated whenever a test lands or the suite is
 re-run; the final run goes into `docs/test-results.md` .
 
 **Last run:** 2026-11-22, `main` + this branch, `pytest -q` → all non-xfail tests passing; upload API
-tests are `xfail` until the upload module lands (Member A, Day 2).
+tests are `xfail` until the upload module lands (Rayan).
 
 Pass/Fail values: **Pass**, **Fail**, **Partial** (some parts proven), **Pending** (not runnable yet).
 
@@ -14,15 +14,15 @@ Pass/Fail values: **Pass**, **Fail**, **Partial** (some parts proven), **Pending
 |---|---|---|---|---|---|
 | T1.1 | `fixtures/vulnerable/python/*.py` scanned directly by the engine | Every line marked `# expect: <RULE>` reported with that rule, nothing else | 17/17 marked lines detected (5×PY001, 6×PY002, 6×PY003), 0 extra | `tests/test_engine_python.py::test_every_marked_line_is_detected_and_nothing_else` | Pass |
 | T1.2 | Same, confidence and evidence | Confidence follows the contract (literal low / variable medium / built or untrusted high) and `evidence` records the reason | 16 checked cases match | `tests/test_engine_python.py::test_confidence_and_evidence` | Pass |
-| T1.3 | Each vulnerable fixture zipped and uploaded through `POST /api/scans` as analyst | Findings in the API match `fixtures/expected/*.json` (rule_id + file + line) | Not run: upload API and expected JSON pending | `tests/test_t1_seeded.py` (Day 2) | Pending |
-| T1.4 | JavaScript fixtures (JS001–JS004, GEN001) | Detected like T1.1 | Not run: JS rules pending (Member B, Day 2) | `tests/test_engine_javascript.py` (Day 2) | Pending |
+| T1.3 | Each vulnerable fixture zipped and uploaded through `POST /api/scans` as analyst | Findings in the API match `fixtures/expected/*.json` (rule_id + file + line) | Not run: upload API and expected JSON pending | `tests/test_t1_seeded.py` (planned) | Pending |
+| T1.4 | JavaScript fixtures (JS001–JS004, GEN001) | Detected like T1.1 | Not run: JS rules pending (Ikhlas) | `tests/test_engine_javascript.py` (planned) | Pending |
 
 ## T2 — Precision on safe look-alike code
 
 | ID | Input | Expected | Actual | Evidence | Pass/Fail |
 |---|---|---|---|---|---|
 | T2.1 | `fixtures/safe/python/*.py` (literal_eval, parameterized SQL, list-arg subprocess, constant f-strings …) | Zero findings | 0 findings | `tests/test_engine_python.py::test_safe_fixtures_produce_zero_findings` | Pass |
-| T2.2 | Full fixture set through `scripts/run_eval.py` | Precision ≥ 0.9 per rule; recall reported; latency measured | Not run: evaluation script pending (Member B, Day 3) | `tests/test_t2_precision.py` (Day 3) | Pending |
+| T2.2 | Full fixture set through `scripts/run_eval.py` | Precision ≥ 0.9 per rule; recall reported; latency measured | Not run: evaluation script pending (Ikhlas) | `tests/test_t2_precision.py` (planned) | Pending |
 
 ## T3 — Regression
 
@@ -30,7 +30,7 @@ Pass/Fail values: **Pass**, **Fail**, **Partial** (some parts proven), **Pending
 |---|---|---|---|---|---|
 | T3.1 | Same directory scanned twice | Identical findings and fingerprints | Identical | `tests/test_engine_core.py::test_fingerprints_identical_across_rescans` | Pass |
 | T3.2 | Code moved down/indented | Same fingerprint, new line number | Same fingerprint | `tests/test_engine_core.py::test_fingerprint_stable_when_code_moves` | Pass |
-| T3.3 | Engine output for every fixture vs stored snapshot | Exactly equal to `fixtures/expected/*.json` | Not run: snapshots pending | `tests/test_t3_regression.py` (Day 3) | Pending |
+| T3.3 | Engine output for every fixture vs stored snapshot | Exactly equal to `fixtures/expected/*.json` | Not run: snapshots pending | `tests/test_t3_regression.py` (planned) | Pending |
 
 ## T4 — Size limits
 
@@ -39,7 +39,7 @@ Pass/Fail values: **Pass**, **Fail**, **Partial** (some parts proven), **Pending
 | T4.1 | `oversized.zip` (10.5 MB) | 413 `UPLOAD_TOO_LARGE`, scan `rejected` | xfail: endpoint returns 501 | `tests/test_upload_security.py::test_malicious_upload_rejected_with_stable_code[oversized]` | Pending |
 | T4.2 | `uncompressed_too_large.zip` (60 MB uncompressed, each entry ~40:1) | 413 `UPLOAD_TOO_LARGE` | xfail | `tests/test_upload_security.py::test_malicious_upload_rejected_with_stable_code[uncompressed_too_large]` | Pending |
 | T4.3 | `too_many_files.zip` (2,500 entries) | 400 `ZIP_TOO_MANY_FILES` | xfail | `tests/test_upload_security.py::test_malicious_upload_rejected_with_stable_code[too_many_files]` | Pending |
-| T4.4 | ZIP of exactly 10 MB, and 10 MB + 1 byte | First accepted, second 413 | Not run | `tests/test_t4_size_limits.py` (Day 2) | Pending |
+| T4.4 | ZIP of exactly 10 MB, and 10 MB + 1 byte | First accepted, second 413 | Not run | `tests/test_t4_size_limits.py` (planned) | Pending |
 | T4.5 | Generated fixtures really exceed the limits they test | Sizes/ratios/counts as designed, limits equal to server defaults | As designed | `tests/test_upload_security.py::test_limits_match_server_defaults` | Pass |
 
 ## T5 — Malicious uploads
@@ -72,9 +72,9 @@ Each must return the stable code, store the scan as `rejected` with that `error_
 | TF.5 | Expired (idle / absolute) and forged sessions | 401 | As expected | `tests/test_auth_api.py::test_idle_expired_session_rejected`; `tests/test_auth_api.py::test_absolute_expired_session_rejected`; `tests/test_auth_api.py::test_forged_cookie_rejected` | Pass |
 | TF.6 | Unhandled server exception | 500 `INTERNAL_ERROR`, no stack trace, headers present | As expected | `tests/test_smoke.py::test_unhandled_exception_returns_generic_error_without_details` | Pass |
 | TF.7 | Audit log UPDATE / DELETE | Rejected by trigger | Rejected | `tests/test_db_schema.py::test_audit_events_cannot_be_updated`; `tests/test_db_schema.py::test_audit_events_cannot_be_deleted` | Pass |
-| TF.8 | Same ZIP submitted twice; suppress in the first | Two scans, same fingerprints, suppression carried over | Not run: scans + suppression API pending | `tests/test_tfinal.py` (Day 3) | Pending |
+| TF.8 | Same ZIP submitted twice; suppress in the first | Two scans, same fingerprints, suppression carried over | Not run: scans + suppression API pending | `tests/test_tfinal.py` (planned) | Pending |
 | TF.9 | Engine raises during a scan | Scan `failed`, `INTERNAL_ERROR`, no stack trace | Engine side: a failing rule is recorded and the scan continues | `tests/test_engine_core.py::test_crashing_rule_is_recorded_not_raised` | Partial |
-| TF.10 | Server restart with a scan stuck in `queued` | DB persists; stuck scan marked `failed` | Not run | `tests/test_tfinal.py` (Day 3) | Pending |
-| TF.11 | Our scanner on our own `backend/` and `frontend/` | Zero high/critical findings | Manual run 2026-11-22 on `backend/`: 0 findings | `tests/test_self_scan.py` (Day 3) | Partial |
-| TF.12 | Admin changes a rule severity, then rescan | New `rule_config_version` and severity on the new scan; `config.change` audited | Not run: admin API pending | `tests/test_config_traceability.py` (Day 3) | Pending |
+| TF.10 | Server restart with a scan stuck in `queued` | DB persists; stuck scan marked `failed` | Not run | `tests/test_tfinal.py` (planned) | Pending |
+| TF.11 | Our scanner on our own `backend/` and `frontend/` | Zero high/critical findings | Manual run 2026-11-22 on `backend/`: 0 findings | `tests/test_self_scan.py` (planned) | Partial |
+| TF.12 | Admin changes a rule severity, then rescan | New `rule_config_version` and severity on the new scan; `config.change` audited | Not run: admin API pending | `tests/test_config_traceability.py` (planned) | Pending |
 | TF.13 | Frontend renders attacker-controlled snippet text | Never parsed as HTML; CSP-compatible pages | No `innerHTML`/`eval`, no inline scripts/handlers/styles | `tests/test_frontend.py::test_js_never_turns_data_into_html`; `tests/test_frontend.py::test_markup_is_csp_compatible` | Pass |

@@ -1,4 +1,4 @@
-"""Report export endpoint (Member C, FR-6). Stub, but already behind auth/role checks — see docs/contracts.md."""
+"""Report export endpoint (Dawood, FR-6). Stub, but already behind auth/role checks — see docs/contracts.md."""
 from fastapi import APIRouter, Depends
 
 from backend.app.auth.dependencies import require_role
