@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Upload · SecureCode Gate</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/upload.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header id="site-header" class="site-header"></header>
+  <main id="main" tabindex="-1">
+    <h1>Upload a project</h1>
+    <p class="muted">Upload a ZIP of a Python or JavaScript project. The server checks it, scans
+      <span class="mono">.py .js .mjs .cjs</span> files, and deletes the uploaded code after the scan.</p>
+
+    <form id="upload-form" class="card" novalidate>
+      <div class="field">
+        <label for="file">Project ZIP</label>
+        <input id="file" name="file" type="file" accept=".zip,application/zip"
+               aria-describedby="file-hint file-info" required>
+        <p id="file-hint" class="hint">ZIP files only, up to 10 MB (50 MB uncompressed, at most
+          2,000 files).</p>
+        <p id="file-info" class="hint" aria-live="polite"></p>
+      </div>
+      <button id="upload-button" class="btn btn-primary" type="submit">Upload and scan</button>
+    </form>
+
+    <section aria-labelledby="result-heading">
+      <h2 id="result-heading" class="visually-hidden">Result</h2>
+      <div id="upload-result" aria-live="polite"></div>
+    </section>
+  </main>
+</body>
+</html>
