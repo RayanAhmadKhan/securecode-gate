@@ -3,13 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SecureCode Gate</title>
+  <title>Sign in · SecureCode Gate</title>
   <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/login.js"></script>
 </head>
 <body>
-  <main>
-    <h1>SecureCode Gate</h1>
-    <p>Placeholder page. The login screen is built by Member C.</p>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <main id="main" class="login-wrap" tabindex="-1">
+    <div class="login-card narrow">
+      <h1>SecureCode Gate</h1>
+      <p class="muted">Sign in to scan JavaScript and Python projects for insecure code patterns.</p>
+
+      <div id="login-message" aria-live="assertive"></div>
+
+      <form id="login-form" class="card" novalidate>
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" autocomplete="username"
+                 required maxlength="64" autocapitalize="none" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 required maxlength="128">
+        </div>
+        <button id="login-button" class="btn btn-primary btn-block" type="submit">Sign in</button>
+      </form>
+      <p class="hint">Accounts are created by an administrator. After 5 failed attempts an account
+        is locked for 15 minutes.</p>
+    </div>
   </main>
 </body>
 </html>

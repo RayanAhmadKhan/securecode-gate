@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scan details · SecureCode Gate</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/scan.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header id="site-header" class="site-header"></header>
+  <main id="main" tabindex="-1">
+    <p><a href="dashboard.html">← Back to scan history</a></p>
+    <div class="page-heading">
+      <h1 id="scan-title">Scan details</h1>
+      <div id="export-actions" hidden>
+        <button class="btn btn-secondary btn-small" type="button" disabled
+                title="Report export arrives with FR-6">Export JSON</button>
+        <button class="btn btn-secondary btn-small" type="button" disabled
+                title="Report export arrives with FR-6">Export SARIF</button>
+      </div>
+    </div>
+
+    <div id="scan-message" aria-live="polite"></div>
+
+    <section aria-labelledby="summary-heading">
+      <h2 id="summary-heading" class="visually-hidden">Summary</h2>
+      <div id="summary" class="stat-grid"></div>
+      <div id="scan-meta" class="card" hidden></div>
+    </section>
+
+    <section aria-labelledby="findings-heading">
+      <h2 id="findings-heading">Findings</h2>
+      <form id="finding-filters" class="card filters" aria-label="Filter findings">
+        <div class="field">
+          <label for="f-severity">Severity</label>
+          <select id="f-severity" name="severity">
+            <option value="">All</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-confidence">Confidence</label>
+          <select id="f-confidence" name="confidence">
+            <option value="">All</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-status">Status</label>
+          <select id="f-status" name="status">
+            <option value="">All</option>
+            <option value="open">Open</option>
+            <option value="suppressed">Suppressed</option>
+          </select>
+        </div>
+        <button class="btn btn-secondary" type="submit">Apply filters</button>
+      </form>
+      <div id="findings"></div>
+    </section>
+  </main>
+</body>
+</html>

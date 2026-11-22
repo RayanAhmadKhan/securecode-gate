@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard · SecureCode Gate</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/dashboard.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header id="site-header" class="site-header"></header>
+  <main id="main" tabindex="-1">
+    <div class="page-heading">
+      <h1>Scan history</h1>
+      <a id="new-scan" class="btn btn-primary" href="upload.html" hidden>New scan</a>
+    </div>
+
+    <form id="filters" class="card filters" role="search" aria-label="Filter scans">
+      <div class="field">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          <option value="">All statuses</option>
+          <option value="completed">Completed</option>
+          <option value="rejected">Rejected</option>
+          <option value="failed">Failed</option>
+          <option value="queued">Queued</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="q">File name</label>
+        <input id="q" name="q" type="search" maxlength="100" placeholder="e.g. shop-backend">
+      </div>
+      <button class="btn btn-secondary" type="submit">Apply filters</button>
+    </form>
+
+    <div id="dashboard-message" aria-live="polite"></div>
+
+    <div class="table-wrap">
+      <table>
+        <caption class="visually-hidden">Scans, newest first</caption>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">File</th>
+            <th scope="col">Status</th>
+            <th scope="col">Findings</th>
+            <th scope="col">Duration</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="scan-rows">
+          <tr><td class="empty" colspan="6">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</body>
+</html>
