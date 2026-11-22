@@ -1,4 +1,4 @@
-"""Scan endpoints (Member A, FR-1). Stubs, but already behind auth/role checks — see docs/contracts.md."""
+"""Scan endpoints (Rayan, FR-1). Stubs, but already behind auth/role checks — see docs/contracts.md."""
 from fastapi import APIRouter, Depends
 
 from backend.app.auth.dependencies import ANY_ROLE, require_role

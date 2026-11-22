@@ -1,1 +1,1 @@
-"""Safe ZIP validation and extraction (Member A, FR-1)."""
+"""Safe ZIP validation and extraction (Rayan, FR-1)."""

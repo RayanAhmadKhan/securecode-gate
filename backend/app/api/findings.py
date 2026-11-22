@@ -1,4 +1,4 @@
-"""Suppression endpoints (Member A, FR-5). Stubs, but already behind auth/role checks — see docs/contracts.md."""
+"""Suppression endpoints (Rayan, FR-5). Stubs, but already behind auth/role checks — see docs/contracts.md."""
 from fastapi import APIRouter, Depends
 
 from backend.app.auth.dependencies import require_role

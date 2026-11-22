@@ -72,12 +72,14 @@ scripts/       seed users, generate malicious zips, run evaluation
 ```
 
 ## Team
-| Member | Area |
-|---|---|
-| A | Backend, DB, auth, upload, suppression API, audit log, admin API |
-| B | Security engine: rules, scoring, findings, rule config, fixtures |
-| C | Frontend, reports (SARIF/JSON), dashboard, suppression UI |
-| D | Tests, CI, threat model, docs, packaging, QA |
+| Name | GitHub | Area |
+|---|---|---|
+| Rayan Ahmad Khan | [@RayanAhmadKhan](https://github.com/RayanAhmadKhan) | Backend, DB, auth, upload, suppression API, audit log, admin API |
+| Ikhlas Ahmad | [@ikhlas125](https://github.com/ikhlas125) | Security engine: rules, scoring, findings, rule config, fixtures |
+| Dawood Shahzad | [@DawoodShahzad61004](https://github.com/DawoodShahzad61004) | Frontend, reports (SARIF/JSON), dashboard, suppression UI |
+| Ghulam Dastgir | [@ghulamdastgir0](https://github.com/ghulamdastgir0) | Tests, CI, threat model, docs, packaging, QA |
 
 Workflow: branch `feat/<area>-<name>` from `main`, Conventional Commits, `pytest -q` before
-pushing, open a PR using the template, and another member reviews and merges with a merge commit.
+pushing, open a PR using the template, and another team member reviews and merges with a merge
+commit. Reviews rotate: Rayan reviews Ikhlas, Ikhlas reviews Dawood, Dawood reviews Ghulam,
+Ghulam reviews Rayan.

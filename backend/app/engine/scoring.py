@@ -1,6 +1,6 @@
 """Severity and confidence vocabularies and ordering.
 
-Day 1 keeps this minimal (levels + min_confidence filter); full scoring logic lands in FR-3.
+Currently minimal (levels + min_confidence filter); the full FR-3 scoring logic goes here.
 """
 from __future__ import annotations
 
