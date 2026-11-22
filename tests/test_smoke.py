@@ -7,8 +7,6 @@ from fastapi.testclient import TestClient
 from backend.app.main import SECURITY_HEADERS, create_app
 
 STUB_ROUTES = [
-    ("post", "/api/auth/login"),
-    ("post", "/api/auth/logout"),
     ("post", "/api/scans"),
     ("get", "/api/scans"),
     ("get", "/api/scans/some-id"),
@@ -32,7 +30,15 @@ def test_app_starts_and_me_requires_auth(client: TestClient) -> None:
 
 
 @pytest.mark.parametrize(("method", "path"), STUB_ROUTES)
-def test_every_api_route_is_registered(client: TestClient, method: str, path: str) -> None:
+def test_stub_routes_require_login(client: TestClient, method: str, path: str) -> None:
+    response = client.request(method, path)
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "AUTH_REQUIRED"
+
+
+@pytest.mark.parametrize(("method", "path"), STUB_ROUTES)
+def test_every_api_route_is_registered(client: TestClient, login_as, method: str, path: str) -> None:
+    login_as("admin")  # admin passes every role check, so the stub itself answers
     response = client.request(method, path)
     assert response.status_code == 501
     assert response.json()["error"]["code"] == "NOT_IMPLEMENTED"
