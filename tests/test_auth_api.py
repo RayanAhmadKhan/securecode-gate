@@ -245,7 +245,10 @@ def test_logout_with_csrf(client, db, login_as) -> None:
     login_as("analyst")
     response = client.post("/api/auth/logout")
     assert response.status_code == 204
-    assert 'scg_session=""' in response.headers["set-cookie"] or "Max-Age=0" in response.headers["set-cookie"]
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith(f"{SESSION_COOKIE_NAME}=")
+    assert "Max-Age=0" in cookie  # browser deletes the cookie immediately
+    assert "HttpOnly" in cookie and "SameSite=strict" in cookie
     assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 0
     assert len(audit_rows(db, "logout")) == 1
     assert client.get("/api/auth/me").status_code == 401
