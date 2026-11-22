@@ -3,15 +3,27 @@ from __future__ import annotations
 
 import dataclasses
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from backend.app.config import Settings, load_settings
+from backend.app.auth import passwords
+from backend.app.config import CSRF_HEADER_NAME, Settings, load_settings
+from backend.app.db import users_repo
 from backend.app.db.connection import connect
+from backend.app.db.users_repo import User
 from backend.app.main import create_app
+
+TEST_PASSWORD = "correct-horse-battery-staple"
+
+
+@pytest.fixture(autouse=True)
+def fast_bcrypt(monkeypatch: pytest.MonkeyPatch) -> None:
+    """bcrypt cost 4 instead of 12 in tests (production cost is unchanged)."""
+    monkeypatch.setattr(passwords, "BCRYPT_ROUNDS", 4)
+    monkeypatch.setattr(passwords, "_dummy_hash", None)
 
 
 @pytest.fixture
@@ -44,3 +56,30 @@ def db(client: TestClient, settings: Settings) -> Iterator[sqlite3.Connection]:
         yield conn
     finally:
         conn.close()
+
+
+@pytest.fixture
+def create_user(db: sqlite3.Connection) -> Callable[..., User]:
+    """create_user("analyst") -> User with username "analyst" and TEST_PASSWORD."""
+
+    def _create(role: str, username: str | None = None, password: str = TEST_PASSWORD) -> User:
+        return users_repo.create_user(db, username or role, passwords.hash_password(password), role)
+
+    return _create
+
+
+@pytest.fixture
+def login_as(client: TestClient, create_user) -> Callable[..., str]:
+    """login_as("viewer") creates the user, logs `client` in, sets the CSRF header, returns it."""
+
+    def _login(role: str, username: str | None = None) -> str:
+        user = create_user(role, username)
+        response = client.post(
+            "/api/auth/login", json={"username": user.username, "password": TEST_PASSWORD}
+        )
+        assert response.status_code == 200, response.text
+        csrf = response.json()["csrf_token"]
+        client.headers[CSRF_HEADER_NAME] = csrf
+        return csrf
+
+    return _login

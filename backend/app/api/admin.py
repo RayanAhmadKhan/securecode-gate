@@ -1,9 +1,11 @@
-"""Admin endpoints (Member A). Skeleton stubs — see docs/contracts.md."""
-from fastapi import APIRouter
+"""Admin endpoints (Member A). Stubs, but the whole router is admin-only — see docs/contracts.md."""
+from fastapi import APIRouter, Depends
 
+from backend.app.auth.dependencies import require_role
 from backend.app.errors import not_implemented
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+# Router-level dependency: every current and future /admin route requires the admin role.
+router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_role("admin"))])
 
 
 @router.get("/rules")

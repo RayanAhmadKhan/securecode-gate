@@ -37,6 +37,14 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
+## Create the first users
+Set `SCG_SEED_ADMIN_PASSWORD`, `SCG_SEED_ANALYST_PASSWORD` and `SCG_SEED_VIEWER_PASSWORD` in `.env`
+(at least 12 characters each), then run once:
+```bash
+python scripts/seed_users.py
+```
+This creates the users `admin`, `analyst` and `viewer`. Re-running skips existing users.
+
 ## Run
 From the project root, with the venv active:
 ```bash
