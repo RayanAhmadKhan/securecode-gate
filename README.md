@@ -1,0 +1,75 @@
+# SecureCode Gate — Vulnerable Pattern Scanner
+
+A web portal where authorized users upload a ZIP of a JavaScript or Python project. The server
+extracts it safely, parses the code into ASTs, flags insecure coding patterns with severity and
+confidence, shows line-level evidence, supports suppression with justification, and exports
+JSON and SARIF 2.1.0 reports.
+
+Pipeline: **FR-1** upload → **FR-2** parser rules → **FR-3** scoring → **FR-4** findings →
+**FR-5** suppression → **FR-6** SARIF/JSON report.
+
+The API, data model and error codes are defined in [docs/contracts.md](docs/contracts.md).
+
+## Requirements
+- Python 3.11 or newer
+- Git
+
+## Setup
+
+### Windows (PowerShell)
+```powershell
+git clone https://github.com/RayanAhmadKhan/securecode-gate.git
+cd securecode-gate
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+If activation is blocked, run once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+### Linux / macOS
+```bash
+git clone https://github.com/RayanAhmadKhan/securecode-gate.git
+cd securecode-gate
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
+```
+
+## Run
+From the project root, with the venv active:
+```bash
+uvicorn backend.app.main:app --reload
+```
+Open http://127.0.0.1:8000. The SQLite database is created automatically at `data/securecode_gate.db`.
+
+## Test
+```bash
+pytest -q
+```
+
+## Configuration
+All limits and timeouts have safe defaults and can be overridden in `.env`
+(see [.env.example](.env.example)). Invalid values stop the server at startup.
+
+## Project layout
+```
+backend/app/   main.py, config.py, errors.py, api/, auth/, db/, upload/, engine/, reports/
+frontend/      plain HTML/CSS/JS served by FastAPI
+fixtures/      vulnerable/, safe/, malicious_zips/ (generated), expected/
+tests/         pytest suite
+docs/          contracts, threat model, data-flow diagram, test results, guides
+scripts/       seed users, generate malicious zips, run evaluation
+```
+
+## Team
+| Member | Area |
+|---|---|
+| A | Backend, DB, auth, upload, suppression API, audit log, admin API |
+| B | Security engine: rules, scoring, findings, rule config, fixtures |
+| C | Frontend, reports (SARIF/JSON), dashboard, suppression UI |
+| D | Tests, CI, threat model, docs, packaging, QA |
+
+Workflow: branch `feat/<area>-<name>` from `main`, Conventional Commits, `pytest -q` before
+pushing, open a PR using the template, and another member reviews and merges with a merge commit.

@@ -1,0 +1,13 @@
+/* Placeholder styles; Member C replaces this. Kept external because the CSP blocks inline styles. */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #ffffff;
+  color: #1a1a1a;
+}
+
+main {
+  max-width: 40rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
