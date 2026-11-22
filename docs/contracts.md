@@ -68,6 +68,11 @@ Code: `backend/app/errors.py` (`ErrorCode`, `ApiError`). Raise `ApiError(status,
 - Every POST/PUT/DELETE must send header `X-CSRF-Token` equal to the session's `csrf_token`,
   which is returned by `/auth/login` and `/auth/me`. Mismatch → `403 CSRF_FAILED`.
 - Lockout: 5 consecutive failed logins → `locked_until = now + 15 min`; success resets the counter.
+  While locked, `423 ACCOUNT_LOCKED` is returned only when the correct password is given; wrong
+  guesses keep getting `401 INVALID_CREDENTIALS`, so the lock does not reveal that the account exists.
+- Login rate limit key is `<ip>|<lowercased username>`; exceeding it returns `429` with `Retry-After`.
+- Code: `backend/app/auth/dependencies.py` — `get_session` (401 + CSRF check on POST/PUT/PATCH/DELETE)
+  and `require_role(*roles)` (403 + `access.denied` audit). Use them on every protected route.
 
 ---
 
