@@ -76,8 +76,18 @@ class JsContext:
         self._bindings: dict[tuple[int, str], list[tuple[int, Node]]] = {}
         self.cp_modules: set[str] = set()  # names bound to the child_process module
         self.cp_functions: dict[str, str] = {}  # local name -> exported name (exec, execSync)
+        # Enclosing scope of every node, filled in during the one walk below. Looking scopes up
+        # by climbing `node.parent` instead was O(depth) per step in tree-sitter and made long
+        # expressions take minutes (found in review of PR #7).
+        self._scope: dict[int, Node] = {self.root.id: self.root}
 
-        for node in iter_nodes(self.root):
+        stack = [(self.root, self.root)]
+        while stack:
+            node, scope = stack.pop()
+            inner = node if node.type in SCOPE_TYPES else scope
+            for child in reversed(node.children):
+                self._scope[child.id] = inner
+                stack.append((child, inner))
             kind = node.type
             if kind in ("call_expression", "new_expression"):
                 self.calls.append(node)
@@ -151,7 +161,11 @@ class JsContext:
         return text if len(text) <= MAX_TEXT else text[: MAX_TEXT - 3] + "..."
 
     def scope_of(self, node: Node) -> Node:
-        parent = node.parent
+        """Nearest enclosing function/program (never the node itself). O(1) from the precomputed map."""
+        scope = self._scope.get(node.id)
+        if scope is not None:
+            return scope
+        parent = node.parent  # fallback for nodes not seen in the walk (should not happen)
         while parent is not None and parent.type not in SCOPE_TYPES:
             parent = parent.parent
         return parent if parent is not None else self.root
@@ -188,16 +202,20 @@ class JsContext:
     def classify(self, node: Node) -> ArgInfo:
         via = assigned_line = None
         text = self.short_text(node)
-        if node.type == "identifier":
-            found = self.lookup(node)
-            if found:
-                start, value = found
-                via, assigned_line, text = self.text(node), self.line_of(start), self.short_text(value)
-                kind = self.kind(value, 1)
+        try:
+            if node.type == "identifier":
+                found = self.lookup(node)
+                if found:
+                    start, value = found
+                    via, assigned_line, text = self.text(node), self.line_of(start), self.short_text(value)
+                    kind = self.kind(value, 1)
+                else:
+                    kind = "variable"
             else:
-                kind = "variable"
-        else:
-            kind = self.kind(node, 0)
+                kind = self.kind(node, 0)
+        except RecursionError:
+            # Too deeply nested to analyse: still report it (medium) instead of losing the finding.
+            kind = "expression"
         if kind == "function":
             kind = "expression"
         return ArgInfo.of(kind, text, self.untrusted_source(node), via, assigned_line)
@@ -215,14 +233,25 @@ class JsContext:
         if t == "parenthesized_expression" and node.named_children:
             return self.kind(node.named_children[-1], depth)
         if t == "binary_expression":
-            operator = node.child_by_field_name("operator")
-            left, right = node.child_by_field_name("left"), node.child_by_field_name("right")
-            if operator is None or left is None or right is None:
-                return "expression"
-            kinds = (self.kind(left, depth), self.kind(right, depth))
-            if kinds == ("literal", "literal"):
+            # Flatten `a + b + c ...` with an explicit stack: a long chain must not exhaust
+            # Python's recursion limit and make the rule fail (found in review of PR #7).
+            operands: list[Node] = []
+            operators: set[str] = set()
+            stack = [node]
+            while stack:
+                current = stack.pop()
+                if current.type == "binary_expression":
+                    operator = current.child_by_field_name("operator")
+                    left, right = current.child_by_field_name("left"), current.child_by_field_name("right")
+                    if operator is None or left is None or right is None:
+                        return "expression"
+                    operators.add(operator.type)
+                    stack.extend((right, left))
+                else:
+                    operands.append(current)
+            if all(self.kind(o, depth) == "literal" for o in operands):
                 return "literal"
-            return "concatenation" if operator.type == "+" else "expression"
+            return "concatenation" if "+" in operators else "expression"
         if t == "augmented_assignment_expression":  # `q += x` reached through tracing
             operator = node.child_by_field_name("operator")
             left, right = node.child_by_field_name("left"), node.child_by_field_name("right")

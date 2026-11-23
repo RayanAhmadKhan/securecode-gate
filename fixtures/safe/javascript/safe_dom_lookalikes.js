@@ -24,3 +24,9 @@ function build(parent, text) {
   item.textContent = text;
   parent.append(item);
 }
+
+function renderComment(el, userHtml) {
+  el.innerHTML = DOMPurify.sanitize(userHtml); // sanitized with a vetted library
+  const clean = sanitizeHtml(userHtml);
+  el.insertAdjacentHTML("beforeend", clean);
+}

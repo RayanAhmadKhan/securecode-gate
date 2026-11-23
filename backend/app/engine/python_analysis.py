@@ -120,17 +120,21 @@ class PythonContext:
     def classify(self, node: ast.expr, scope: int, line: int) -> ArgInfo:
         via = assigned = None
         text = short_text(node)
-        if isinstance(node, ast.Name):
-            found = self.lookup(scope, node.id, line)
-            if found:
-                assigned, value = found
-                via = node.id
-                text = short_text(value)  # describe what the variable holds
-                kind = self._kind(value, scope, assigned, 1)
+        try:
+            if isinstance(node, ast.Name):
+                found = self.lookup(scope, node.id, line)
+                if found:
+                    assigned, value = found
+                    via = node.id
+                    text = short_text(value)  # describe what the variable holds
+                    kind = self._kind(value, scope, assigned, 1)
+                else:
+                    kind = "variable"
             else:
-                kind = "variable"
-        else:
-            kind = self._kind(node, scope, line, 0)
+                kind = self._kind(node, scope, line, 0)
+        except RecursionError:
+            # Too deeply nested to analyse: still report it (medium) instead of losing the finding.
+            kind = "expression"
         source = self.untrusted_source(node, scope, line)
         return ArgInfo.of(kind, text, source, via, assigned)
 
@@ -144,13 +148,23 @@ class PythonContext:
                 return "literal"
             return "f-string"
         if isinstance(node, ast.BinOp):
-            left = self._kind(node.left, scope, line, depth)
-            right = self._kind(node.right, scope, line, depth)
-            if left == right == "literal":
+            # Flatten `a + b + c ...` with an explicit stack: a long chain must not exhaust
+            # Python's recursion limit and make the rule fail (found in review of PR #7).
+            operands: list[ast.AST] = []
+            operators: set[type] = set()
+            stack: list[ast.AST] = [node]
+            while stack:
+                current = stack.pop()
+                if isinstance(current, ast.BinOp):
+                    operators.add(type(current.op))
+                    stack.extend((current.right, current.left))
+                else:
+                    operands.append(current)
+            if all(self._kind(o, scope, line, depth) == "literal" for o in operands):
                 return "literal"
-            if isinstance(node.op, ast.Add):
+            if ast.Add in operators:
                 return "concatenation"
-            if isinstance(node.op, ast.Mod):
+            if ast.Mod in operators:
                 return "percent_format"
             return "expression"
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("format", "join"):

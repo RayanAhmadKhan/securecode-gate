@@ -5,6 +5,7 @@ Vulnerable fixtures mark each expected finding with `// expect: <RULE_ID>` on th
 from __future__ import annotations
 
 import re
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -172,3 +173,44 @@ def test_jsx_like_syntax_error_is_skipped_not_crashed(tmp_path) -> None:
     result = run_scan(tmp_path, None)
     assert [f.file_path for f in result.findings] == ["ok.js"]
     assert [(s.path, s.reason) for s in result.skipped] == [("bad.js", "syntax_error")]
+
+
+# --- found in review of PR #7 ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("code", "rule_id"),
+    [
+        ("el.innerHTML = 'a'" + " + x" * 5000 + ";\n", "JS002"),
+        ("db.query('SELECT * FROM t WHERE a = '" + " + x" * 5000 + ");\n", "JS004"),
+    ],
+    ids=["innerHTML", "query"],
+)
+def test_long_concatenation_chain_is_still_reported(tmp_path, code, rule_id) -> None:
+    (tmp_path / "pad.js").write_text(code, encoding="utf-8")
+    start = time.monotonic()
+    result = run_scan(tmp_path, None)
+    # Scope lookups used to climb tree-sitter parents: 2,000 terms took ~100 s. Now well under 1 s.
+    assert time.monotonic() - start < 10
+    assert [(f.rule_id, f.confidence, f.evidence["arg_kind"]) for f in result.findings] == [
+        (rule_id, "high", "concatenation")
+    ]
+    assert result.skipped == []  # no rule_error from recursion
+
+
+def test_too_deep_nesting_is_reported_not_lost(tmp_path) -> None:
+    (tmp_path / "deep.js").write_text("eval(" + "[" * 3000 + "x" + "]" * 3000 + ");\n", encoding="utf-8")
+    result = run_scan(tmp_path, None)
+    assert [(f.rule_id, f.evidence["arg_kind"]) for f in result.findings] == [("JS001", "expression")]
+    assert result.skipped == []
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "el.innerHTML = DOMPurify.sanitize(html);",
+        "const safe = sanitizeHtml(html); el.insertAdjacentHTML('beforeend', safe);",
+    ],
+)
+def test_known_sanitizers_are_not_reported(tmp_path, code) -> None:
+    assert scan_js(tmp_path, code) == []

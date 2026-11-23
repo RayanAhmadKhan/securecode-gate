@@ -50,6 +50,19 @@ def _member(ctx: JsContext, node: Any) -> tuple[Any, str] | None:
     return obj, ctx.text(prop)
 
 
+# Well-known HTML sanitizers: their output is what our own recommendation asks for (PR #7 review).
+SANITIZERS = frozenset({"DOMPurify.sanitize", "sanitizeHtml"})
+
+
+def _is_sanitized(ctx: JsContext, node: Any) -> bool:
+    """True if `node` (or the variable it holds) is the direct result of a known sanitizer call."""
+    value = _traced_value(ctx, node)
+    if value.type != "call_expression":
+        return False
+    function = value.child_by_field_name("function")
+    return function is not None and ctx.dotted(function) in SANITIZERS
+
+
 def _traced_value(ctx: JsContext, node: Any) -> Any:
     if node.type == "identifier":
         found = ctx.lookup(node)
@@ -142,6 +155,8 @@ class JS002DomXssSink(Rule):
             right = node.child_by_field_name("right")
             if member is None or member[1] not in ("innerHTML", "outerHTML") or right is None:
                 continue
+            if _is_sanitized(ctx, right):
+                continue
             info = ctx.classify(right)
             if info.kind == "literal":
                 continue
@@ -159,6 +174,8 @@ class JS002DomXssSink(Rule):
             elif prop == "insertAdjacentHTML" and len(args) >= 2:
                 target, sink = args[1], "insertAdjacentHTML"
             else:
+                continue
+            if _is_sanitized(ctx, target):
                 continue
             info = ctx.classify(target)
             if info.kind == "literal":

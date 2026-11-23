@@ -228,3 +228,14 @@ def test_py006_ignores_non_false_verify(tmp_path) -> None:
     code = "import requests\ndef f(u, c):\n    requests.get(u, verify=None)\n    c.get(u, verify=False)\n"
     [finding] = scan_code(tmp_path, code)  # only the explicit verify=False on c.get
     assert finding.line == 4
+
+
+def test_long_concatenation_chain_that_parses_is_still_reported(tmp_path) -> None:
+    # Found in review of PR #7: ~1,200 terms parse fine but used to overflow the analysis.
+    code = "def f(x, cur):\n    cur.execute('SELECT * FROM t WHERE a = ' " + "+ x " * 1200 + ")\n"
+    (tmp_path / "pad.py").write_text(code, encoding="utf-8")
+    result = run_scan(tmp_path, None)
+    assert [(f.rule_id, f.confidence, f.evidence["arg_kind"]) for f in result.findings] == [
+        ("PY002", "high", "concatenation")
+    ]
+    assert result.skipped == []
