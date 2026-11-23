@@ -2,45 +2,28 @@
 // every check (size, magic bytes, zip bomb, paths, symlinks) and is the authority.
 
 import { api, friendlyMessage, messageForCode } from "./api.js";
-import { badge, clearMessage, el, formatBytes, replace, SEVERITIES, showMessage } from "./dom.js";
+import { badge, clearMessage, el, formatBytes, replace, showMessage } from "./dom.js";
 import { initPage } from "./nav.js";
+import { openTotal, SEVERITY_ORDER } from "./scan-view.js";
+import { precheck } from "./upload-check.js";
 
-export const MAX_ZIP_BYTES = 10 * 1024 * 1024;
-const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04]; // "PK\x03\x04"
-
-/** Returns null if the file looks acceptable, or a user-facing error message. */
-export async function precheck(file) {
-  if (!file) {
-    return "Choose a ZIP file to upload.";
+function markInvalid(input, invalid) {
+  // aria-invalid must be "true" (an empty value means "not invalid" to assistive tech).
+  if (invalid) {
+    input.setAttribute("aria-invalid", "true");
+  } else {
+    input.removeAttribute("aria-invalid");
   }
-  if (!file.name.toLowerCase().endsWith(".zip")) {
-    return "Only .zip files are accepted.";
-  }
-  if (file.size === 0) {
-    return "The selected file is empty.";
-  }
-  if (file.size > MAX_ZIP_BYTES) {
-    return `The file is ${formatBytes(file.size)}; the limit is 10 MB.`;
-  }
-  const header = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-  if (!ZIP_MAGIC.every((byte, i) => header[i] === byte)) {
-    return "This file is not a valid ZIP archive.";
-  }
-  return null;
 }
 
 function renderResult(container, scan) {
   if (scan.status !== "completed") {
-    showMessage(
-      container,
-      "error",
-      `The upload was ${scan.status}. ${messageForCode(scan.error_code)}`,
-      scan.error_code || "",
-    );
+    showMessage(container, "error", `The upload was ${scan.status}. ${messageForCode(scan.error_code)}`, scan.error_code || "");
     return;
   }
   const summary = scan.summary || {};
-  const total = SEVERITIES.reduce((sum, s) => sum + (summary[s] || 0), 0);
+  const total = openTotal(summary);
+  const skipped = (scan.skipped_files || []).length;
   replace(
     container,
     el(
@@ -60,8 +43,9 @@ function renderResult(container, scan) {
           {},
           total === 0
             ? "No findings"
-            : SEVERITIES.filter((s) => summary[s]).map((s) => [badge(`${summary[s]} ${s}`, s), " "]),
+            : SEVERITY_ORDER.filter((s) => summary[s]).map((s) => [badge(`${summary[s]} ${s}`, s), " "]),
         ),
+        skipped ? [el("dt", {}, "Not analysed"), el("dd", {}, `${skipped} file(s) — see the scan page`)] : null,
       ),
       el("a", { class: "btn btn-primary", href: `scan.html?id=${encodeURIComponent(scan.id)}` }, "View findings"),
     ),
@@ -69,7 +53,13 @@ function renderResult(container, scan) {
 }
 
 async function main() {
-  const user = await initPage({ allowedRoles: ["admin", "analyst"] });
+  const user = await initPage({
+    allowedRoles: ["admin", "analyst"],
+    deniedTitle: "Uploading needs an analyst account",
+    deniedMessage:
+      "You are signed in as a viewer, which is read-only: you can browse scans and findings, but only " +
+      "analysts and admins can upload projects. Ask an administrator if you need upload access.",
+  });
   if (!user) {
     return;
   }
@@ -85,11 +75,12 @@ async function main() {
     const file = input.files[0];
     if (!file) {
       info.textContent = "";
+      markInvalid(input, false);
       return;
     }
     info.textContent = `Selected: ${file.name} (${formatBytes(file.size)})`;
     const problem = await precheck(file);
-    input.toggleAttribute("aria-invalid", Boolean(problem));
+    markInvalid(input, Boolean(problem));
     if (problem) {
       showMessage(result, "error", problem);
     }
@@ -100,13 +91,12 @@ async function main() {
     clearMessage(result);
     const file = input.files[0];
     const problem = await precheck(file);
+    markInvalid(input, Boolean(problem));
     if (problem) {
-      input.setAttribute("aria-invalid", "true");
       showMessage(result, "error", problem);
       input.focus();
       return;
     }
-    input.removeAttribute("aria-invalid");
 
     const data = new FormData();
     data.append("file", file, file.name);

@@ -18,6 +18,8 @@ const SCAN = {
   started_at: "2026-11-22T14:05:09Z",
   finished_at: "2026-11-22T14:05:10Z",
   duration_ms: 812,
+  files_ignored: 4,
+  skipped_files: [{ path: "app/legacy.py", reason: "syntax_error" }],
   summary: { critical: 1, high: 2, medium: 0, low: 0, suppressed: 0 },
 };
 
