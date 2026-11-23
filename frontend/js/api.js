@@ -18,7 +18,7 @@ const CSRF_HEADER = "X-CSRF-Token";
 const MESSAGES = {
   AUTH_REQUIRED: "Your session has ended. Please sign in again.",
   INVALID_CREDENTIALS: "Incorrect username or password.",
-  ACCOUNT_LOCKED: "This account is temporarily locked after too many failed attempts. Try again in 15 minutes.",
+  ACCOUNT_LOCKED: "This account is temporarily locked after too many failed attempts. Try again later.",
   FORBIDDEN: "You don't have permission to do that.",
   CSRF_FAILED: "Your session security token expired. Reload the page and try again.",
   RATE_LIMITED: "Too many attempts. Please wait a moment and try again.",
@@ -137,7 +137,7 @@ export async function request(method, path, { json, body, retry = true } = {}) {
   }
   if (code === "NOT_IMPLEMENTED" && MOCK_MODE) {
     const { mockResponse } = await import("./mocks.js");
-    const mock = mockResponse(upper, path, json);
+    const mock = mockResponse(upper, path);
     if (mock !== undefined) {
       return mock;
     }

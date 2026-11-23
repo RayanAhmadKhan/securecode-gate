@@ -55,6 +55,7 @@ Open http://127.0.0.1:8000. The SQLite database is created automatically at `dat
 ## Test
 ```bash
 pytest -q
+node --test tests/js/api.test.mjs tests/js/upload-check.test.mjs tests/js/scan-view.test.mjs   # optional; pytest also runs these when Node is installed
 ```
 
 ## Configuration
