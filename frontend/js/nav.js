@@ -68,7 +68,7 @@ export function renderNav(user) {
  * - Role not in `allowedRoles` -> show a permission message instead of the page content.
  * Returns the user, or null when the page should not continue.
  */
-export async function initPage({ allowedRoles = ALL_ROLES } = {}) {
+export async function initPage({ allowedRoles = ALL_ROLES, deniedTitle = "Access denied", deniedMessage = null } = {}) {
   const main = document.getElementById("main");
   let user;
   try {
@@ -90,12 +90,13 @@ export async function initPage({ allowedRoles = ALL_ROLES } = {}) {
     if (main) {
       replace(
         main,
-        el("h1", {}, "Access denied"),
+        el("h1", {}, deniedTitle),
         el(
           "div",
           { class: "alert alert-warning", role: "status" },
-          `Your role (${user.role}) can't use this page. `,
-          el("a", { href: "dashboard.html" }, "Go to the dashboard"),
+          deniedMessage || `Your role (${user.role}) can't use this page.`,
+          " ",
+          el("a", { href: "dashboard.html" }, "Go to the scan history"),
         ),
       );
     }

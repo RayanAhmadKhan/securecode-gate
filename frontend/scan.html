@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scan details · SecureCode Gate</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/scan.js"></script>
 </head>
@@ -16,21 +17,31 @@
       <h1 id="scan-title">Scan details</h1>
       <div id="export-actions" hidden>
         <button class="btn btn-secondary btn-small" type="button" disabled
-                title="Report export arrives with FR-6">Export JSON</button>
+                title="Report export is added with the reports feature">Export JSON</button>
         <button class="btn btn-secondary btn-small" type="button" disabled
-                title="Report export arrives with FR-6">Export SARIF</button>
+                title="Report export is added with the reports feature">Export SARIF</button>
       </div>
     </div>
 
     <div id="scan-message" aria-live="polite"></div>
 
-    <section aria-labelledby="summary-heading">
+    <section id="summary-section" aria-labelledby="summary-heading" hidden>
       <h2 id="summary-heading" class="visually-hidden">Summary</h2>
       <div id="summary" class="stat-grid"></div>
+    </section>
+
+    <section aria-labelledby="meta-heading">
+      <h2 id="meta-heading" class="visually-hidden">Scan information</h2>
       <div id="scan-meta" class="card" hidden></div>
     </section>
 
-    <section aria-labelledby="findings-heading">
+    <section id="skipped-section" class="card" aria-labelledby="skipped-heading" hidden>
+      <h2 id="skipped-heading">Files not analysed</h2>
+      <p class="muted">These source files could not be analysed, so any problems in them are not listed below.</p>
+      <ul id="skipped-list" class="plain-list"></ul>
+    </section>
+
+    <section id="findings-section" aria-labelledby="findings-heading" hidden>
       <h2 id="findings-heading">Findings</h2>
       <form id="finding-filters" class="card filters" aria-label="Filter findings">
         <div class="field">
@@ -53,6 +64,12 @@
           </select>
         </div>
         <div class="field">
+          <label for="f-rule">Rule</label>
+          <select id="f-rule" name="rule_id">
+            <option value="">All</option>
+          </select>
+        </div>
+        <div class="field">
           <label for="f-status">Status</label>
           <select id="f-status" name="status">
             <option value="">All</option>
@@ -61,8 +78,29 @@
           </select>
         </div>
         <button class="btn btn-secondary" type="submit">Apply filters</button>
+        <button class="btn btn-secondary" type="reset">Clear</button>
       </form>
-      <div id="findings"></div>
+
+      <p id="findings-count" class="muted" aria-live="polite"></p>
+      <div id="findings-message" aria-live="polite"></div>
+      <div class="table-wrap">
+        <table class="data-table findings-table">
+          <caption class="visually-hidden">Findings, most severe first. Use the Details buttons to expand a finding.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Severity</th>
+              <th scope="col">Rule</th>
+              <th scope="col">Location</th>
+              <th scope="col">Confidence</th>
+              <th scope="col">Status</th>
+              <th scope="col"><span class="visually-hidden">Details</span></th>
+            </tr>
+          </thead>
+          <tbody id="finding-rows">
+            <tr><td class="empty" colspan="6">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </main>
 </body>

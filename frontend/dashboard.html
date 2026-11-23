@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dashboard · SecureCode Gate</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/dashboard.js"></script>
 </head>
@@ -15,6 +16,8 @@
       <h1>Scan history</h1>
       <a id="new-scan" class="btn btn-primary" href="upload.html" hidden>New scan</a>
     </div>
+
+    <div id="role-note" aria-live="polite"></div>
 
     <form id="filters" class="card filters" role="search" aria-label="Filter scans">
       <div class="field">
@@ -32,25 +35,30 @@
         <input id="q" name="q" type="search" maxlength="100" placeholder="e.g. shop-backend">
       </div>
       <button class="btn btn-secondary" type="submit">Apply filters</button>
+      <button id="clear-filters" class="btn btn-secondary" type="reset">Clear</button>
     </form>
 
     <div id="dashboard-message" aria-live="polite"></div>
+    <p id="result-count" class="muted" aria-live="polite"></p>
 
     <div class="table-wrap">
-      <table>
+      <table class="data-table">
         <caption class="visually-hidden">Scans, newest first</caption>
         <thead>
           <tr>
             <th scope="col">Date</th>
             <th scope="col">File</th>
             <th scope="col">Status</th>
-            <th scope="col">Findings</th>
-            <th scope="col">Duration</th>
+            <th scope="col" class="num"><abbr title="Critical">Crit.</abbr></th>
+            <th scope="col" class="num">High</th>
+            <th scope="col" class="num"><abbr title="Medium">Med.</abbr></th>
+            <th scope="col" class="num">Low</th>
+            <th scope="col" class="num">Duration</th>
             <th scope="col"><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
         <tbody id="scan-rows">
-          <tr><td class="empty" colspan="6">Loading…</td></tr>
+          <tr><td class="empty" colspan="9">Loading…</td></tr>
         </tbody>
       </table>
     </div>
