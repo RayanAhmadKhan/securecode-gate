@@ -7,6 +7,7 @@ from backend.app.engine.rules.base import Rule
 from backend.app.engine.scoring import SEVERITIES
 
 LANGUAGES = ("python", "javascript")
+RULE_LANGUAGES = LANGUAGES + ("any",)  # "any": e.g. GEN001 hardcoded secrets
 _ID_RE = re.compile(r"^[A-Z]{2,4}\d{3}$")
 _CWE_RE = re.compile(r"^CWE-\d+$")
 
@@ -18,7 +19,7 @@ def register(cls: type[Rule]) -> type[Rule]:
     problems = []
     if not _ID_RE.match(getattr(cls, "id", "")):
         problems.append("id")
-    if getattr(cls, "language", None) not in LANGUAGES:
+    if getattr(cls, "language", None) not in RULE_LANGUAGES:
         problems.append("language")
     if getattr(cls, "default_severity", None) not in SEVERITIES:
         problems.append("default_severity")
@@ -40,7 +41,8 @@ def all_rules() -> list[Rule]:
 
 
 def rules_for_language(language: str) -> list[Rule]:
-    return [r for r in all_rules() if r.language == language]
+    """Rules that run on files of `language`, including language-independent ("any") rules."""
+    return [r for r in all_rules() if r.language in (language, "any")]
 
 
 def get_rule(rule_id: str) -> Rule | None:

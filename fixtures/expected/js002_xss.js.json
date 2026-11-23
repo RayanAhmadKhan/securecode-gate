@@ -1,0 +1,41 @@
+{
+  "fixture": "fixtures/vulnerable/javascript/js002_xss.js",
+  "findings": [
+    {
+      "rule_id": "JS002",
+      "line": 6,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS002",
+      "line": 10,
+      "severity": "high",
+      "confidence": "medium"
+    },
+    {
+      "rule_id": "JS002",
+      "line": 14,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS002",
+      "line": 18,
+      "severity": "high",
+      "confidence": "medium"
+    },
+    {
+      "rule_id": "JS002",
+      "line": 22,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS002",
+      "line": 26,
+      "severity": "high",
+      "confidence": "medium"
+    }
+  ]
+}

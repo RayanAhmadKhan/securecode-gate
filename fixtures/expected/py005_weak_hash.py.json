@@ -1,0 +1,29 @@
+{
+  "fixture": "fixtures/vulnerable/python/py005_weak_hash.py",
+  "findings": [
+    {
+      "rule_id": "PY005",
+      "line": 10,
+      "severity": "medium",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY005",
+      "line": 14,
+      "severity": "medium",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY005",
+      "line": 19,
+      "severity": "medium",
+      "confidence": "medium"
+    },
+    {
+      "rule_id": "PY005",
+      "line": 23,
+      "severity": "medium",
+      "confidence": "high"
+    }
+  ]
+}

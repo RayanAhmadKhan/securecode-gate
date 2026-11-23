@@ -1,0 +1,41 @@
+{
+  "fixture": "fixtures/vulnerable/python/py004_deserialization.py",
+  "findings": [
+    {
+      "rule_id": "PY004",
+      "line": 14,
+      "severity": "high",
+      "confidence": "medium"
+    },
+    {
+      "rule_id": "PY004",
+      "line": 18,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY004",
+      "line": 23,
+      "severity": "high",
+      "confidence": "medium"
+    },
+    {
+      "rule_id": "PY004",
+      "line": 27,
+      "severity": "high",
+      "confidence": "medium"
+    },
+    {
+      "rule_id": "PY004",
+      "line": 31,
+      "severity": "high",
+      "confidence": "medium"
+    },
+    {
+      "rule_id": "PY004",
+      "line": 35,
+      "severity": "high",
+      "confidence": "medium"
+    }
+  ]
+}

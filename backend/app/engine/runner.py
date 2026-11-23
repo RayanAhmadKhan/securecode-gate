@@ -17,10 +17,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from backend.app.engine import js_analysis, python_analysis
 from backend.app.engine.models import Finding
 from backend.app.engine.parsers import ParseError, parse_javascript, parse_python
+from backend.app.engine.rule_config import load_rule_config
 from backend.app.engine.rules import Rule, rules_for_language
-from backend.app.engine.scoring import CONFIDENCES, SEVERITIES, meets_min_confidence
+from backend.app.engine.scoring import effective_severity, meets_min_confidence
 from backend.app.engine.snippets import char_column, extract_snippet, fingerprint, normalize_snippet
 
 logger = logging.getLogger("scg.engine")
@@ -51,27 +53,19 @@ class _ActiveRule:
 def _active_rules(rule_config: dict[str, Any] | None) -> tuple[dict[str, list[_ActiveRule]], str]:
     """Apply the rule config: drop disabled rules, apply severity overrides, read min_confidence.
 
-    Rules missing from the config run with their defaults. Invalid values raise ValueError
-    (fail closed) instead of being silently ignored.
+    The config is validated with `rule_config.load_rule_config`; invalid values raise a
+    ValueError (fail closed). Rules missing from the config run with their defaults; ids the
+    engine doesn't know are ignored, so an older stored config keeps working.
     """
-    config = rule_config or {}
-    min_confidence = config.get("min_confidence", "low")
-    if min_confidence not in CONFIDENCES:
-        raise ValueError(f"invalid min_confidence: {min_confidence!r}")
-    overrides = config.get("rules") or {}
-
+    config = load_rule_config(rule_config or {}, allow_unknown_rules=True)
     active: dict[str, list[_ActiveRule]] = {}
     for language in set(LANGUAGE_BY_EXTENSION.values()):
         active[language] = []
         for rule in rules_for_language(language):
-            settings = overrides.get(rule.id) or {}
-            if not settings.get("enabled", True):
-                continue
-            severity = settings.get("severity", rule.default_severity)
-            if severity not in SEVERITIES:
-                raise ValueError(f"invalid severity for {rule.id}: {severity!r}")
-            active[language].append(_ActiveRule(rule, severity))
-    return active, min_confidence
+            enabled, severity = config.setting_for(rule)
+            if enabled:
+                active[language].append(_ActiveRule(rule, effective_severity(rule.default_severity, severity)))
+    return active, config.min_confidence
 
 
 def _iter_files(root: Path):
@@ -97,7 +91,18 @@ def run_scan(path: Path | str, rule_config: dict[str, Any] | None = None) -> Sca
         raise ValueError("scan path must be an existing directory")
     active, min_confidence = _active_rules(rule_config)
     result = ScanResult()
+    try:
+        _scan_files(root, active, min_confidence, result)
+    finally:
+        # Rules share a per-thread parse context; drop it so the last tree isn't kept alive.
+        python_analysis.clear_context_cache()
+        js_analysis.clear_context_cache()
+    result.findings.sort(key=lambda f: (f.file_path, f.line, f.column, f.rule_id))
+    _assign_fingerprints(result.findings)
+    return result
 
+
+def _scan_files(root: Path, active: dict[str, list[_ActiveRule]], min_confidence: str, result: ScanResult) -> None:
     for rel, full, is_link in _iter_files(root):
         language = LANGUAGE_BY_EXTENSION.get(full.suffix.lower())
         if language is None:
@@ -136,11 +141,7 @@ def run_scan(path: Path | str, rule_config: dict[str, Any] | None = None) -> Sca
                 continue
             for match in matches:
                 if meets_min_confidence(match.confidence, min_confidence):
-                    result.findings.append(_to_finding(active_rule, match, rel, lines))
-
-    result.findings.sort(key=lambda f: (f.file_path, f.line, f.column, f.rule_id))
-    _assign_fingerprints(result.findings)
-    return result
+                    result.findings.append(_to_finding(active_rule, match, rel, lines, language))
 
 
 def scan_directory(path: Path | str, rule_config: dict[str, Any] | None) -> list[Finding]:
@@ -148,19 +149,19 @@ def scan_directory(path: Path | str, rule_config: dict[str, Any] | None) -> list
     return run_scan(path, rule_config).findings
 
 
-def _to_finding(active: _ActiveRule, match: Any, rel: str, lines: list[str]) -> Finding:
+def _to_finding(active: _ActiveRule, match: Any, rel: str, lines: list[str], language: str) -> Finding:
     rule = active.rule
     line_text = lines[match.line - 1] if 0 < match.line <= len(lines) else ""
     return Finding(
         rule_id=rule.id,
         rule_name=rule.name,
         rule_version=rule.version,
-        language=rule.language,
+        language=language,  # the file's language (GEN001 runs on both)
         file_path=rel,
         line=match.line,
         column=char_column(line_text, match.byte_column),
         end_line=match.end_line,
-        snippet=extract_snippet(lines, match.line, match.end_line),
+        snippet=extract_snippet(lines, match.line, match.end_line, secrets=match.sensitive_values),
         severity=active.severity,
         confidence=match.confidence,
         message=match.message,

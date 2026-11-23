@@ -1,0 +1,29 @@
+{
+  "fixture": "fixtures/vulnerable/javascript/js003_command.js",
+  "findings": [
+    {
+      "rule_id": "JS003",
+      "line": 10,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS003",
+      "line": 14,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS003",
+      "line": 18,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS003",
+      "line": 23,
+      "severity": "high",
+      "confidence": "high"
+    }
+  ]
+}

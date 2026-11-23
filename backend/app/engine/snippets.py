@@ -41,6 +41,11 @@ _REDACTIONS: list[tuple[re.Pattern[str], str]] = [
         re.compile(rf"(?i)(\b{_SECRET_NAME}['\"]?\s*[:=]\s*)(['\"`])(?:(?!\2).)+\2"),
         r"\1\2" + REDACTED + r"\2",
     ),
+    # same with a type annotation: secret_token: str = "x"
+    (
+        re.compile(rf"(?i)(\b{_SECRET_NAME}\s*:\s*[\w.\[\], |]+?\s*=\s*)(['\"`])(?:(?!\2).)+\2"),
+        r"\1\2" + REDACTED + r"\2",
+    ),
     # long opaque literals (keys, hashes, base64 blobs)
     (re.compile(r"(['\"`])[A-Za-z0-9+/_\-]{32,}={0,2}\1"), r"\1" + REDACTED + r"\1"),
 ]
@@ -52,11 +57,18 @@ def redact_secrets(text: str) -> str:
     return text
 
 
-def extract_snippet(lines: list[str], line: int, end_line: int) -> str:
-    """Offending line(s), indentation stripped, secrets redacted, at most 200 characters."""
+def extract_snippet(lines: list[str], line: int, end_line: int, secrets: tuple[str, ...] = ()) -> str:
+    """Offending line(s), indentation stripped, secrets redacted, at most 200 characters.
+
+    `secrets` are exact values a rule knows are sensitive (e.g. GEN001's literal); they are
+    blanked first, then the general redaction patterns run.
+    """
     start = max(line, 1)
     end = min(max(end_line, start), start + MAX_SNIPPET_LINES - 1, len(lines))
     text = "\n".join(lines[i - 1].strip() for i in range(start, end + 1))
+    for secret in secrets:
+        if secret:
+            text = text.replace(secret, REDACTED)
     text = redact_secrets(text)
     if len(text) > MAX_SNIPPET_CHARS:
         text = text[: MAX_SNIPPET_CHARS - 3] + "..."

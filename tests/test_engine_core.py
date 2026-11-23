@@ -27,7 +27,10 @@ def write(root: Path, rel: str, content: str | bytes) -> Path:
 
 
 def test_registry_contains_python_rules_with_metadata() -> None:
-    assert [r.id for r in rules_for_language("python")] == ["PY001", "PY002", "PY003"]
+    assert [r.id for r in rules_for_language("python")] == [
+        "GEN001", "PY001", "PY002", "PY003", "PY004", "PY005", "PY006",
+    ]
+    assert [r.id for r in rules_for_language("javascript")] == ["GEN001", "JS001", "JS002", "JS003", "JS004"]
     for rule in all_rules():
         meta = rule.metadata()
         assert all(meta.values()), meta

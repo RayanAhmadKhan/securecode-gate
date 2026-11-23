@@ -1,0 +1,47 @@
+{
+  "fixture": "fixtures/vulnerable/python/py003_command_injection.py",
+  "findings": [
+    {
+      "rule_id": "PY003",
+      "line": 13,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY003",
+      "line": 17,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY003",
+      "line": 21,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY003",
+      "line": 25,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY003",
+      "line": 29,
+      "severity": "high",
+      "confidence": "medium"
+    },
+    {
+      "rule_id": "PY003",
+      "line": 35,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY003",
+      "line": 39,
+      "severity": "high",
+      "confidence": "high"
+    }
+  ]
+}
