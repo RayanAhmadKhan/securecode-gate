@@ -280,7 +280,9 @@ def test_viewer_cannot_use_analyst_route(client, db, login_as) -> None:
 
 def test_viewer_can_read_scans(client, login_as) -> None:
     login_as("viewer")
-    assert client.get("/api/scans").status_code == 501  # passes auth; stub not built yet
+    response = client.get("/api/scans")
+    assert response.status_code == 200
+    assert response.json() == {"items": []}
 
 
 @pytest.mark.parametrize(
@@ -301,4 +303,8 @@ def test_viewer_can_read_scans(client, login_as) -> None:
 def test_role_matrix(client, login_as, role, method, path, allowed) -> None:
     login_as(role)
     status = client.request(method, path).status_code
-    assert status == (501 if allowed else 403)
+    if allowed:
+        # Past auth/CSRF/role: a stub answers 501, a built endpoint rejects the empty body (422).
+        assert status in (422, 501)
+    else:
+        assert status == 403

@@ -3,10 +3,9 @@
 Two groups:
 1. Generator checks (run now): each generated ZIP really has the property it is meant to test,
    so a passing upload test later means the defence works, not that the fixture was harmless.
-2. API checks (xfail until Rayan's upload module lands): every malicious ZIP is rejected
-   with the stable error code from docs/contracts.md, the scan row is stored as 'rejected',
-   a `scan.rejected` audit event is written, and no extracted files are left behind.
-   `strict=True`: once the endpoint works these XPASS and fail, reminding us to remove the marker.
+2. API checks: every malicious ZIP is rejected with the stable error code from
+   docs/contracts.md, the scan row is stored as 'rejected', a `scan.rejected` audit event is
+   written (its details include the error code), and no extracted files are left behind.
 """
 from __future__ import annotations
 
@@ -130,12 +129,7 @@ def test_generated_python_content_is_harmless(zips) -> None:
                     assert not any(b in content for b in banned), (key, info.filename)
 
 
-# --- 2. the upload API rejects each one (pending Rayan's upload module) ---------------------
-
-PENDING = pytest.mark.xfail(
-    reason="POST /api/scans returns 501 until Rayan's upload module lands (planned)",
-    strict=True,
-)
+# --- 2. the upload API rejects each one ---------------------------------------------------
 
 
 def upload(client, path: Path):
@@ -143,7 +137,6 @@ def upload(client, path: Path):
         return client.post("/api/scans", files={"file": (path.name, handle, "application/zip")})
 
 
-@PENDING
 @pytest.mark.parametrize("key", MALICIOUS)
 def test_malicious_upload_rejected_with_stable_code(client, db, settings, login_as, zips, key) -> None:
     case = CASES[key]
@@ -170,7 +163,6 @@ def test_malicious_upload_rejected_with_stable_code(client, db, settings, login_
     assert leftovers == [], "extracted files must be deleted after a rejected upload"
 
 
-@PENDING
 def test_valid_control_upload_is_accepted(client, settings, login_as, zips) -> None:
     login_as("analyst")
     response = upload(client, zips["valid_control"])

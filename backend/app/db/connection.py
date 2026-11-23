@@ -31,9 +31,25 @@ def init_db(db_path: Path | str) -> None:
     conn = connect(db_path)
     try:
         conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        _add_missing_columns(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+# Columns added after the first schema version. `CREATE TABLE IF NOT EXISTS` does not change
+# an existing table, so databases created earlier get them here. Fixed statements only.
+_SCAN_COLUMN_MIGRATIONS = (
+    ("files_ignored", "ALTER TABLE scans ADD COLUMN files_ignored INTEGER NOT NULL DEFAULT 0"),
+    ("skipped_json", "ALTER TABLE scans ADD COLUMN skipped_json TEXT NOT NULL DEFAULT '[]'"),
+)
+
+
+def _add_missing_columns(conn: sqlite3.Connection) -> None:
+    existing = {row["name"] for row in conn.execute("PRAGMA table_info(scans)")}
+    for column, statement in _SCAN_COLUMN_MIGRATIONS:
+        if column not in existing:
+            conn.execute(statement)
 
 
 def get_db(request: Request) -> Iterator[sqlite3.Connection]:
