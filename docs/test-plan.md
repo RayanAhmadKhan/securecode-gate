@@ -11,16 +11,18 @@ Pass/Fail values: **Pass**, **Fail**, **Partial** (some parts proven), **Pending
 
 | ID | Input | Expected | Actual | Evidence | Pass/Fail |
 |---|---|---|---|---|---|
-| T1.1 | `fixtures/vulnerable/python/*.py` scanned directly by the engine | Every line marked `# expect: <RULE>` reported with that rule, nothing else | 18/18 marked lines detected (5×PY001, 6×PY002, 7×PY003), 0 extra | `tests/test_engine_python.py::test_every_marked_line_is_detected_and_nothing_else` | Pass |
+| T1.1 | `fixtures/vulnerable/python/*.py` scanned directly by the engine | Every line marked `# expect: <RULE>` reported with that rule, nothing else | 36/36 marked lines detected (5×PY001, 6×PY002, 7×PY003, 6×PY004, 4×PY005, 3×PY006, 5×GEN001), 0 extra | `tests/test_engine_python.py::test_every_marked_line_is_detected_and_nothing_else` | Pass |
 | T1.2 | Same, confidence and evidence | Confidence follows the contract (literal low / variable medium / built or untrusted high) and `evidence` records the reason | 16 checked cases match | `tests/test_engine_python.py::test_confidence_and_evidence` | Pass |
-| T1.3 | Each vulnerable fixture zipped and uploaded through `POST /api/scans` as analyst | Findings in the API match `fixtures/expected/*.json` (rule_id + file + line) | Not run: upload API and expected JSON pending | `tests/test_t1_seeded.py` (planned) | Pending |
-| T1.4 | JavaScript fixtures (JS001–JS004, GEN001) | Detected like T1.1 | Not run: JS rules pending (Ikhlas) | `tests/test_engine_javascript.py` (planned) | Pending |
+| T1.3 | Each vulnerable fixture zipped and uploaded through `POST /api/scans` as analyst | Findings in the API match `fixtures/expected/*.json` (rule_id + file + line) | Not run: upload API and expected JSON now exist; the end-to-end test is still to be written (Ghulam) | `tests/test_t1_seeded.py` (planned) | Pending |
+| T1.4 | `fixtures/vulnerable/javascript/*.js` (JS001–JS004, GEN001) | Every line marked `// expect: <RULE>` reported with that rule, nothing else | 23/23 marked lines detected (5×JS001, 6×JS002, 4×JS003, 4×JS004, 4×GEN001), 0 extra | `tests/test_engine_javascript.py::test_every_marked_line_is_detected_and_nothing_else` | Pass |
+| T1.5 | Every vulnerable fixture vs `fixtures/expected/<file>.json` | Same rule_id, line, severity and confidence | All 12 files match | `tests/test_engine_expected.py::test_findings_match_expected_json` | Pass |
 
 ## T2 — Precision on safe look-alike code
 
 | ID | Input | Expected | Actual | Evidence | Pass/Fail |
 |---|---|---|---|---|---|
-| T2.1 | `fixtures/safe/python/*.py` (literal_eval, parameterized SQL, list-arg subprocess, constant f-strings …) | Zero findings | 0 findings | `tests/test_engine_python.py::test_safe_fixtures_produce_zero_findings` | Pass |
+| T2.1 | `fixtures/safe/python/*.py` (literal_eval, parameterized SQL, list-arg subprocess, constant f-strings, safe YAML loaders, usedforsecurity=False, verify=True, env-loaded/placeholder secrets …) | Zero findings | 0 findings | `tests/test_engine_python.py::test_safe_fixtures_produce_zero_findings` | Pass |
+| T2.1b | `fixtures/safe/javascript/*.js` (JSON.parse, function callbacks to timers, textContent, static innerHTML, execFile/spawn, RegExp.exec, parameterized queries, placeholder secrets …) | Zero findings | 0 findings | `tests/test_engine_javascript.py::test_safe_fixtures_produce_zero_findings` | Pass |
 | T2.2 | Full fixture set through `scripts/run_eval.py` | Precision ≥ 0.9 per rule; recall reported; latency measured | Not run: evaluation script pending (Ikhlas) | `tests/test_t2_precision.py` (planned) | Pending |
 
 ## T3 — Regression

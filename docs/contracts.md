@@ -178,6 +178,30 @@ Each rule has: id, name, version, language, default severity, cwe, description.
 attribute → `medium`; built from concatenation/format/f-string/template, or from
 request/input/argv → `high`. Every finding's `evidence` records which of these applied.
 
+Implementation (`backend/app/engine/scoring.py`): `evidence.arg_kind` is one of `literal`, `variable`,
+`attribute`, `subscript`, `call_result`, `expression` (medium), `concatenation`, `f-string`,
+`template`, `format`, `percent_format`, `join`, `untrusted_input` (high), and
+`evidence.confidence_reason` explains it in words. Untrusted sources: Python `request.*`, `input()`,
+`sys.argv`; JavaScript `req.query/body/params/headers/cookies`, `location.*`,
+`document.URL/cookie/referrer`, `process.argv`.
+
+Rule-specific notes:
+- Literal arguments are not reported for PY001, PY002, JS001 (eval / Function), JS002, JS003, JS004.
+  `shell=True` with a literal command (PY003) and a string literal passed to `setTimeout`/`setInterval`
+  (JS001) are reported with `low` confidence.
+- PY003: any truthy constant (`shell=1`) counts as `shell=True`; a non-constant `shell=flag` is
+  reported with confidence capped at `medium`.
+- PY005 has no argument kind: `high` when the call is near names like password/pwd/secret/token,
+  otherwise `medium`; `usedforsecurity=False` is not reported.
+- PY006: `high` for `requests.*` / `httpx.*` calls, `medium` for other `.get()/.post()...` calls.
+- GEN001 runs on Python and JavaScript. It needs a secret-like name (password/secret/token/
+  credential or api+key → `strong`; key/api/auth alone → `weak`) **and** a string literal of at
+  least 16 characters with Shannon entropy ≥ 3.5, at least two character classes, no spaces,
+  brackets, quotes or backslashes, not a URL without credentials, and not a placeholder
+  (`changeme`, `xxx`, `<your-key>`, `${VAR}`, `example` …). Weak names also need a digit and
+  entropy ≥ 4.0. Confidence: `high` for a strong name with entropy ≥ 4.0, else `medium`. Evidence
+  holds the name, length and entropy; the value itself is never stored and is blanked out of the snippet.
+
 ---
 
 ## 7. Rule config (admin-editable, versioned)
@@ -196,6 +220,15 @@ request/input/argv → `high`. Every finding's `evidence` records which of these
   `config.change` audit event.
 - Each scan stores the `rule_config_version` it used, so results are reproducible.
 - Findings with confidence below `min_confidence` are dropped.
+- Validation (`backend/app/engine/rule_config.py`, Pydantic): unknown keys are rejected (a typo like
+  `"enable"` is an error, not ignored), `enabled` must be a real boolean, `severity` and
+  `min_confidence` must come from the fixed sets, `version` ≥ 1, at most 200 rule entries. Unknown
+  rule ids are rejected when saving a config (`load_rule_config`), but the engine ignores them in an
+  already-stored config so old versions keep working. Rules missing from a config run enabled at
+  their default severity; a missing `severity` means the default. Error messages name the fields,
+  never the submitted values.
+- `default_config()` (version 1) enables every registered rule at its default severity with
+  `min_confidence: "low"`.
 
 ---
 
