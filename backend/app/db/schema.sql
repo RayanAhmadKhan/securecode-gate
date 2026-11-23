@@ -45,7 +45,12 @@ CREATE TABLE IF NOT EXISTS scans (
     engine_version       TEXT NOT NULL,
     started_at           TEXT NOT NULL,
     finished_at          TEXT,
-    duration_ms          INTEGER
+    duration_ms          INTEGER,
+    -- Files in the ZIP that are not .py/.js/.mjs/.cjs (counted, never extracted).
+    files_ignored        INTEGER NOT NULL DEFAULT 0,
+    -- Source files the engine could not analyse: [{"path": ..., "reason": ...}], capped.
+    -- Shown to analysts so an unparseable file can't silently hide findings.
+    skipped_json         TEXT NOT NULL DEFAULT '[]'
 );
 CREATE INDEX IF NOT EXISTS idx_scans_owner ON scans(owner_id);
 CREATE INDEX IF NOT EXISTS idx_scans_status ON scans(status);
