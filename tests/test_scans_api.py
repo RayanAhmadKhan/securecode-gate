@@ -318,3 +318,45 @@ def test_init_db_adds_new_scan_columns_to_old_databases(tmp_path) -> None:
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(scans)")}
     conn.close()
     assert {"files_ignored", "skipped_json"} <= columns
+
+
+# --- review findings on PR #6 -----------------------------------------------------------------------
+
+
+def test_damaged_zip_is_rejected_and_audited(client, db, settings, login_as) -> None:
+    login_as("analyst")
+    data = make_zip({"a.py": PY, "b.py": PY})
+    i = data.find(b"a.py")
+    response = upload(client, data[:i] + data[i + 1:], "damaged.zip")
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "ZIP_CORRUPT"
+    assert tuple(db.execute("SELECT status, error_code FROM scans").fetchone()) == ("rejected", "ZIP_CORRUPT")
+    assert len(audit(db, "scan.rejected")) == 1
+    assert tmp_leftovers(settings) == []
+
+
+def test_unexpected_error_before_scanning_still_leaves_a_record(client, db, settings, login_as, monkeypatch) -> None:
+    def disk_full(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("backend.app.api.scans.validate_and_extract", disk_full)
+    login_as("analyst")
+    response = upload(client, make_zip({"a.py": PY}), "p.zip")
+    assert response.status_code == 500
+    assert response.json() == {"error": {"code": "INTERNAL_ERROR", "message": "The scan failed. Please try again later."}}
+    assert "No space" not in response.text
+    row = db.execute("SELECT status, error_code, original_filename FROM scans").fetchone()
+    assert tuple(row) == ("failed", "INTERNAL_ERROR", "p.zip")
+    assert [e["action"] for e in audit(db, "scan.submit") + audit(db, "scan.failed")] == ["scan.submit", "scan.failed"]
+    assert tmp_leftovers(settings) == []
+
+
+def test_malformed_multipart_is_a_client_error_not_a_failed_scan(client, db, login_as) -> None:
+    login_as("analyst")
+    response = client.post(
+        "/api/scans", content=b"--x\r\nnot really multipart",
+        headers={"Content-Type": "multipart/form-data; boundary=x"},
+    )
+    assert response.status_code in (400, 422)
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert db.execute("SELECT COUNT(*) FROM scans").fetchone()[0] == 0

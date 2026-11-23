@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import re
 import stat
+import struct
 import zipfile
 import zlib
 from dataclasses import dataclass
@@ -106,21 +107,35 @@ def _ratio_too_high(info: zipfile.ZipInfo, max_ratio: int) -> bool:
     return info.file_size / info.compress_size > max_ratio
 
 
+# Anything that can go wrong while READING a malformed archive: truncated or shifted data
+# (including OSError from seeking to a bad offset), CRC errors, bad headers, encrypted or
+# unsupported entries. All of these are the upload's fault -> ZIP_CORRUPT.
+_READ_ERRORS = (
+    zipfile.BadZipFile, zipfile.LargeZipFile, zlib.error, struct.error, EOFError,
+    NotImplementedError, RuntimeError, ValueError, OSError,
+)
+# A duplicate name, or a file and a folder with the same name, collide while creating targets.
+_NAME_CONFLICTS = (FileExistsError, NotADirectoryError, IsADirectoryError)
+
+
 def validate_and_extract(zip_path: Path, dest: Path, settings: Settings) -> ExtractedProject:
-    """Validate the ZIP at `zip_path` and extract its source files into `dest` (must not exist)."""
+    """Validate the ZIP at `zip_path` and extract its source files into `dest` (must not exist).
+
+    Errors reading the archive become ZIP_CORRUPT. Errors WRITING our own files (e.g. disk full)
+    are deliberately not caught: they are server faults, not the uploader's.
+    """
     if not has_zip_magic(zip_path):
         raise UploadRejected(ErrorCode.UPLOAD_NOT_ZIP)
     try:
-        with zipfile.ZipFile(zip_path) as archive:
-            planned, ignored = _plan(archive, settings)
-            return _extract(archive, planned, ignored, dest, settings)
-    except UploadRejected:
-        raise
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, zlib.error, EOFError, NotImplementedError,
-            RuntimeError, ValueError, FileExistsError, NotADirectoryError, IsADirectoryError):
-        # Truncated/corrupt data, CRC errors, encrypted or unsupported entries, duplicate names,
-        # or a file and a directory with the same name.
+        archive = zipfile.ZipFile(zip_path)
+    except _READ_ERRORS:
         raise UploadRejected(ErrorCode.ZIP_CORRUPT) from None
+    with archive:
+        try:
+            planned, ignored = _plan(archive, settings)
+        except _READ_ERRORS:
+            raise UploadRejected(ErrorCode.ZIP_CORRUPT) from None
+        return _extract(archive, planned, ignored, dest, settings)
 
 
 def _plan(archive: zipfile.ZipFile, settings: Settings) -> tuple[list[tuple[zipfile.ZipInfo, str]], int]:
@@ -169,15 +184,30 @@ def _extract(
         target = (root / name).resolve()
         if target == root or not target.is_relative_to(root):
             raise UploadRejected(ErrorCode.ZIP_PATH_TRAVERSAL)
-        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            out = target.open("xb")  # "x": never overwrite
+        except _NAME_CONFLICTS:
+            raise UploadRejected(ErrorCode.ZIP_CORRUPT) from None
         written = 0
-        with archive.open(info) as source, target.open("xb") as out:  # "x": never overwrite
-            while chunk := source.read(CHUNK_SIZE):
-                written += len(chunk)
-                written_total += len(chunk)
-                if written > info.file_size:  # header lied about the size
-                    raise UploadRejected(ErrorCode.ZIP_BOMB_SUSPECTED)
-                if written_total > settings.max_uncompressed_bytes:
-                    raise UploadRejected(ErrorCode.UPLOAD_TOO_LARGE)
-                out.write(chunk)
+        with out:
+            try:
+                source = archive.open(info)
+            except _READ_ERRORS:
+                raise UploadRejected(ErrorCode.ZIP_CORRUPT) from None
+            with source:
+                while True:
+                    try:
+                        chunk = source.read(CHUNK_SIZE)
+                    except _READ_ERRORS:
+                        raise UploadRejected(ErrorCode.ZIP_CORRUPT) from None
+                    if not chunk:
+                        break
+                    written += len(chunk)
+                    written_total += len(chunk)
+                    if written > info.file_size:  # header lied about the size
+                        raise UploadRejected(ErrorCode.ZIP_BOMB_SUSPECTED)
+                    if written_total > settings.max_uncompressed_bytes:
+                        raise UploadRejected(ErrorCode.UPLOAD_TOO_LARGE)
+                    out.write(chunk)  # write errors (disk full) stay server errors
     return ExtractedProject(root, len(planned), ignored, written_total)

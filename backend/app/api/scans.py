@@ -24,6 +24,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.app.auth.dependencies import ANY_ROLE, client_ip, require_role
 from backend.app.auth.rate_limit import get_limiter
@@ -89,30 +90,41 @@ def _enforce_rate_limit(request: Request, conn: sqlite3.Connection, session: Ses
         )
 
 
-def _record_rejection(
+def _record_unfinished_upload(
     conn: sqlite3.Connection,
     *,
     scan_id: str,
     session: Session,
     ip: str | None,
-    rejection: UploadRejected,
     received: ReceivedUpload | None,
+    rejection: UploadRejected | None,
     started_at: str,
     start: float,
 ) -> None:
-    filename = received.filename if received else (rejection.filename or "(unknown)")
-    sha256 = received.sha256 if received else (rejection.sha256 or "")
-    size = received.size_bytes if received else (rejection.size_bytes or 0)
+    """Store and audit an upload that never reached the engine.
+
+    With `rejection`: the upload broke a rule -> 'rejected' + scan.rejected.
+    Without: an unexpected server error -> 'failed' / INTERNAL_ERROR + scan.failed.
+    Either way every upload attempt that passed auth leaves a scan row and an audit trail.
+    """
+    filename = received.filename if received else ((rejection and rejection.filename) or "(unknown)")
+    sha256 = received.sha256 if received else ((rejection and rejection.sha256) or "")
+    size = received.size_bytes if received else ((rejection and rejection.size_bytes) or 0)
+    status, code = ("rejected", rejection.code) if rejection else ("failed", ErrorCode.INTERNAL_ERROR)
     scans_repo.insert(
         conn, scan_id=scan_id, owner_id=session.user.id, original_filename=filename, sha256=sha256,
-        size_bytes=size, status="rejected", error_code=rejection.code, engine_version=ENGINE_VERSION,
+        size_bytes=size, status=status, error_code=code, engine_version=ENGINE_VERSION,
         started_at=started_at, finished_at=to_iso(utcnow()), duration_ms=_elapsed_ms(start),
     )
     target = ("scan", scan_id)
     audit_repo.log_event(conn, session.user, "scan.submit", target, "success", ip,
                          {"filename": filename, "size_bytes": size, "sha256": sha256})
-    audit_repo.log_event(conn, session.user, "scan.rejected", target, "denied", ip,
-                         {"error_code": str(rejection.code), "filename": filename})
+    if rejection:
+        audit_repo.log_event(conn, session.user, "scan.rejected", target, "denied", ip,
+                             {"error_code": str(code), "filename": filename})
+    else:
+        audit_repo.log_event(conn, session.user, "scan.failed", target, "error", ip,
+                             {"error_code": str(code), "filename": filename})
 
 
 def _skipped(result: ScanResult) -> list[dict[str, str]]:
@@ -143,9 +155,16 @@ async def submit_scan(
             received = await receive_zip(request, workdir / "upload.zip", settings.max_zip_bytes)
             project = await run_in_threadpool(validate_and_extract, received.path, workdir / "src", settings)
         except UploadRejected as rejection:
-            _record_rejection(conn, scan_id=scan_id, session=session, ip=ip, rejection=rejection,
-                              received=received, started_at=started_at, start=start)
+            _record_unfinished_upload(conn, scan_id=scan_id, session=session, ip=ip, received=received,
+                                      rejection=rejection, started_at=started_at, start=start)
             raise ApiError(rejection.status, rejection.code, rejection.message) from None
+        except (ApiError, StarletteHTTPException):
+            raise  # malformed request (no file field, broken multipart): a 4xx, not a scan
+        except Exception:
+            logger.exception("upload %s failed before scanning", scan_id)
+            _record_unfinished_upload(conn, scan_id=scan_id, session=session, ip=ip, received=received,
+                                      rejection=None, started_at=started_at, start=start)
+            raise ApiError(500, ErrorCode.INTERNAL_ERROR, "The scan failed. Please try again later.") from None
 
         version, config = rule_configs_repo.get_current(conn)
         scans_repo.insert(

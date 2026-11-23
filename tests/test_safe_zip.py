@@ -184,3 +184,19 @@ def test_sanitize_filename(raw, clean) -> None:
 
 def test_sanitize_filename_caps_length() -> None:
     assert len(sanitize_filename("a" * 500 + ".zip")) == 200
+
+
+def shifted_zip(tmp_path: Path) -> Path:
+    """A ZIP with one byte removed inside the first local header: every offset is now off by one.
+
+    Reading the entry makes zipfile seek to a negative position (OSError) -- found in review.
+    """
+    path = make_zip(tmp_path, [("a.py", PY), ("b.py", PY)])
+    data = path.read_bytes()
+    i = data.find(b"a.py")
+    path.write_bytes(data[:i] + data[i + 1:])
+    return path
+
+
+def test_damaged_local_header_is_corrupt_not_a_crash(tmp_path, settings) -> None:
+    assert rejected_code(shifted_zip(tmp_path), tmp_path / "out", settings) == ErrorCode.ZIP_CORRUPT
