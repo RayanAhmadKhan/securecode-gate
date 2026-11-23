@@ -6,11 +6,14 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import SECURITY_HEADERS, create_app
 
-STUB_ROUTES = [
+IMPLEMENTED_ROUTES = [
     ("post", "/api/scans"),
     ("get", "/api/scans"),
     ("get", "/api/scans/some-id"),
     ("get", "/api/scans/some-id/findings"),
+]
+
+STUB_ROUTES = [
     ("post", "/api/findings/some-id/suppress"),
     ("post", "/api/findings/some-id/unsuppress"),
     ("get", "/api/scans/some-id/report"),
@@ -29,7 +32,7 @@ def test_app_starts_and_me_requires_auth(client: TestClient) -> None:
     }
 
 
-@pytest.mark.parametrize(("method", "path"), STUB_ROUTES)
+@pytest.mark.parametrize(("method", "path"), IMPLEMENTED_ROUTES + STUB_ROUTES)
 def test_stub_routes_require_login(client: TestClient, method: str, path: str) -> None:
     response = client.request(method, path)
     assert response.status_code == 401
