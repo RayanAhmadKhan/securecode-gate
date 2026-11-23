@@ -1,0 +1,12 @@
+# Coverage settings for `pytest --cov`. CI fails if total coverage of backend/ drops below 70%.
+[run]
+source = backend
+branch = true
+
+[report]
+fail_under = 70
+show_missing = true
+skip_covered = true
+exclude_also =
+    if __name__ == .__main__.:
+    pragma: no cover

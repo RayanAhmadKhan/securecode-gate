@@ -1,15 +1,13 @@
-"""Upload security tests (T4 size limits, T5 malicious uploads).
+"""Upload security fixtures and access checks.
 
-Two groups:
-1. Generator checks (run now): each generated ZIP really has the property it is meant to test,
-   so a passing upload test later means the defence works, not that the fixture was harmless.
-2. API checks: every malicious ZIP is rejected with the stable error code from
-   docs/contracts.md, the scan row is stored as 'rejected', a `scan.rejected` audit event is
-   written (its details include the error code), and no extracted files are left behind.
+1. Generator checks: each generated ZIP really has the property it is meant to test, so a
+   passing upload test means the defence works, not that the fixture was harmless.
+2. Access checks: only analysts/admins can upload.
+
+The per-attack API checks (stable code, rejected row, audit, temp dir) are in test_t5_malicious.py.
 """
 from __future__ import annotations
 
-import json
 import stat
 import zipfile
 from io import BytesIO
@@ -23,16 +21,12 @@ from scripts.make_malicious_zips import (
     MAX_RATIO,
     MAX_UNCOMPRESSED_BYTES,
     MAX_ZIP_BYTES,
-    generate,
 )
 from backend.app.config import ANALYZED_EXTENSIONS, ZIP_MAGIC, load_settings
 
-MALICIOUS = [key for key, case in CASES.items() if case.expected_code]
-
-
 @pytest.fixture(scope="session")
-def zips(tmp_path_factory) -> dict[str, Path]:
-    return generate(tmp_path_factory.mktemp("malicious_zips"))
+def zips(malicious_zips) -> dict[str, Path]:
+    return malicious_zips
 
 
 def entries(path: Path) -> list[zipfile.ZipInfo]:
@@ -129,7 +123,7 @@ def test_generated_python_content_is_harmless(zips) -> None:
                     assert not any(b in content for b in banned), (key, info.filename)
 
 
-# --- 2. the upload API rejects each one ---------------------------------------------------
+# --- 2. access checks -----------------------------------------------------------------------
 
 
 def upload(client, path: Path):
@@ -137,43 +131,7 @@ def upload(client, path: Path):
         return client.post("/api/scans", files={"file": (path.name, handle, "application/zip")})
 
 
-@pytest.mark.parametrize("key", MALICIOUS)
-def test_malicious_upload_rejected_with_stable_code(client, db, settings, login_as, zips, key) -> None:
-    case = CASES[key]
-    login_as("analyst")
-
-    response = upload(client, zips[key])
-
-    assert response.status_code == case.expected_status
-    assert response.json()["error"]["code"] == case.expected_code
-    assert "Traceback" not in response.text
-
-    scan = db.execute(
-        "SELECT status, error_code FROM scans ORDER BY started_at DESC LIMIT 1"
-    ).fetchone()
-    assert tuple(scan) == ("rejected", case.expected_code)
-
-    events = db.execute(
-        "SELECT details_json FROM audit_events WHERE action = 'scan.rejected'"
-    ).fetchall()
-    assert len(events) == 1
-    assert case.expected_code in json.loads(events[0]["details_json"]).values()
-
-    leftovers = list(settings.upload_tmp_dir.rglob("*")) if settings.upload_tmp_dir.exists() else []
-    assert leftovers == [], "extracted files must be deleted after a rejected upload"
-
-
-def test_valid_control_upload_is_accepted(client, settings, login_as, zips) -> None:
-    login_as("analyst")
-    response = upload(client, zips["valid_control"])
-    assert response.status_code == 201
-    assert response.json()["status"] == "completed"
-    leftovers = list(settings.upload_tmp_dir.rglob("*")) if settings.upload_tmp_dir.exists() else []
-    assert leftovers == []
-
-
 def test_viewer_cannot_upload_even_a_valid_zip(client, login_as, zips) -> None:
-    # Already enforced today by require_role on the stub, so this one is not xfail.
     login_as("viewer")
     response = upload(client, zips["valid_control"])
     assert response.status_code == 403

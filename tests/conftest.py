@@ -4,6 +4,7 @@ from __future__ import annotations
 import dataclasses
 import sqlite3
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -17,6 +18,22 @@ from backend.app.db.users_repo import User
 from backend.app.main import create_app
 
 TEST_PASSWORD = "correct-horse-battery-staple"
+GENERATED_ZIPS = Path(__file__).resolve().parents[1] / "fixtures" / "malicious_zips"
+
+
+@pytest.fixture(scope="session")
+def malicious_zips(tmp_path_factory) -> dict[str, Path]:
+    """The generated attack ZIPs, keyed by case name (see scripts/make_malicious_zips.py).
+
+    CI generates them into fixtures/malicious_zips/ before pytest; locally they are generated
+    into a temp folder if that directory is incomplete. Re-run the script after changing it.
+    """
+    from scripts.make_malicious_zips import CASES, generate
+
+    existing = {key: GENERATED_ZIPS / case.filename for key, case in CASES.items()}
+    if all(path.is_file() for path in existing.values()):
+        return existing
+    return generate(tmp_path_factory.mktemp("malicious_zips"))
 
 
 @pytest.fixture(autouse=True)
