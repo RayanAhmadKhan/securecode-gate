@@ -29,7 +29,8 @@ def make_zip(entries: dict[str, bytes]) -> bytes:
 
 
 def vulnerable_project() -> bytes:
-    entries = {f"app/{p.name}": p.read_bytes() for p in sorted(VULNERABLE.glob("*.py"))}
+    # Pinned to the PY001-PY003 fixtures so new rule fixtures don't change these counts.
+    entries = {f"app/{p.name}": p.read_bytes() for p in sorted(VULNERABLE.glob("py00[123]_*.py"))}
     entries["app/broken.py"] = b"def oops(:\n"
     entries["README.md"] = b"# demo\n"
     return make_zip(entries)

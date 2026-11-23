@@ -1,0 +1,35 @@
+{
+  "fixture": "fixtures/vulnerable/python/py001_eval_exec.py",
+  "findings": [
+    {
+      "rule_id": "PY001",
+      "line": 11,
+      "severity": "critical",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY001",
+      "line": 15,
+      "severity": "critical",
+      "confidence": "medium"
+    },
+    {
+      "rule_id": "PY001",
+      "line": 19,
+      "severity": "critical",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY001",
+      "line": 23,
+      "severity": "critical",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY001",
+      "line": 27,
+      "severity": "critical",
+      "confidence": "high"
+    }
+  ]
+}

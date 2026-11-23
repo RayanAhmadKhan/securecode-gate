@@ -1,0 +1,35 @@
+{
+  "fixture": "fixtures/vulnerable/javascript/js001_eval.js",
+  "findings": [
+    {
+      "rule_id": "JS001",
+      "line": 6,
+      "severity": "critical",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS001",
+      "line": 10,
+      "severity": "critical",
+      "confidence": "medium"
+    },
+    {
+      "rule_id": "JS001",
+      "line": 13,
+      "severity": "critical",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS001",
+      "line": 16,
+      "severity": "critical",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS001",
+      "line": 19,
+      "severity": "critical",
+      "confidence": "low"
+    }
+  ]
+}

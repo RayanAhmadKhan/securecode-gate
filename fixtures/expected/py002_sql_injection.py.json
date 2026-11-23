@@ -1,0 +1,41 @@
+{
+  "fixture": "fixtures/vulnerable/python/py002_sql_injection.py",
+  "findings": [
+    {
+      "rule_id": "PY002",
+      "line": 10,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY002",
+      "line": 15,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY002",
+      "line": 20,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY002",
+      "line": 25,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY002",
+      "line": 31,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "PY002",
+      "line": 35,
+      "severity": "high",
+      "confidence": "high"
+    }
+  ]
+}
