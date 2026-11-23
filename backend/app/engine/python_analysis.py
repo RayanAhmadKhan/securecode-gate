@@ -15,96 +15,21 @@
 from __future__ import annotations
 
 import ast
+import re
 import threading
-from dataclasses import dataclass
-from typing import Any
 
+from backend.app.engine.scoring import DYNAMIC_KINDS, ArgInfo
 from backend.app.engine.snippets import redact_secrets
 
 SCOPE_NODES = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
-DYNAMIC_KINDS = frozenset({"concatenation", "f-string", "format", "percent_format", "join"})
 MAX_TRACE_DEPTH = 3
 MAX_TEXT = 60
-
-_REASONS = {
-    "literal": "argument is a string literal",
-    "f-string": "argument is built with an f-string",
-    "concatenation": "argument is built by string concatenation",
-    "format": "argument is built with str.format()",
-    "percent_format": "argument is built with %-formatting",
-    "join": "argument is built with str.join()",
-    "untrusted_input": "argument comes from request data, input() or command-line arguments",
-    "variable": "argument is a variable",
-    "attribute": "argument is an attribute value",
-    "subscript": "argument is an indexed value",
-    "call_result": "argument is the result of a function call",
-    "expression": "argument is a computed expression",
-    "missing": "argument could not be identified",
-}
-
-_DESCRIPTIONS = {
-    "literal": "a string literal",
-    "f-string": "a string built with an f-string",
-    "concatenation": "a string built by concatenation",
-    "format": "a string built with str.format()",
-    "percent_format": "a string built with %-formatting",
-    "join": "a string built with str.join()",
-}
+_WORD_SPLIT = re.compile(r"[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])")
 
 
-def confidence_for(kind: str, source: str | None) -> str:
-    if source or kind in DYNAMIC_KINDS or kind == "untrusted_input":
-        return "high"
-    if kind == "literal":
-        return "low"
-    return "medium"
-
-
-@dataclass(frozen=True)
-class ArgInfo:
-    kind: str
-    confidence: str
-    text: str  # short, redacted source text of the argument
-    source: str | None = None  # e.g. "request.args", "sys.argv", "input()"
-    via_variable: str | None = None
-    assigned_line: int | None = None
-
-    @property
-    def is_dynamic(self) -> bool:
-        return self.kind in DYNAMIC_KINDS
-
-    def reason(self) -> str:
-        reason = _REASONS[self.kind]
-        if self.via_variable:
-            reason += f" (via variable `{self.via_variable}` assigned on line {self.assigned_line})"
-        if self.source and self.kind != "untrusted_input":
-            reason += f"; it includes data from {self.source}"
-        return reason
-
-    def evidence(self) -> dict[str, Any]:
-        evidence: dict[str, Any] = {"arg_kind": self.kind, "confidence_reason": self.reason()}
-        if self.source:
-            evidence["source"] = self.source
-        if self.via_variable:
-            evidence["via_variable"] = self.via_variable
-            evidence["assigned_line"] = self.assigned_line
-        return evidence
-
-    def describe(self) -> str:
-        """Human-readable phrase for finding messages."""
-        if self.kind == "untrusted_input":
-            text = f"data from {self.source}"
-        elif self.kind in _DESCRIPTIONS:
-            text = _DESCRIPTIONS[self.kind]
-        elif self.kind == "variable" and not self.via_variable:
-            text = f"the variable `{self.text}`"
-        else:
-            text = f"the expression `{self.text}`"
-        if self.via_variable and self.kind != "variable":
-            text = f"`{self.via_variable}`, which holds {text}"
-        if self.source and self.kind != "untrusted_input":
-            text += f" containing {self.source}"
-        return text
+def name_words(name: str) -> set[str]:
+    """Lower-case words of an identifier: `apiKey`, `api_key`, `API-KEY` -> {"api", "key"}."""
+    return {w.lower() for w in _WORD_SPLIT.split(name) if w}
 
 
 def short_text(node: ast.AST) -> str:
@@ -124,11 +49,13 @@ class PythonContext:
         self.aliases: dict[str, str] = {}
         self.calls: list[tuple[ast.Call, int]] = []
         self._assigns: dict[int, dict[str, list[tuple[int, ast.expr]]]] = {}
+        self._parents: dict[int, ast.AST] = {}
 
         stack: list[tuple[ast.AST, int]] = [(tree, id(tree))]
         while stack:  # iterative walk: deep nesting cannot overflow the Python stack here
             node, scope = stack.pop()
             for child in ast.iter_child_nodes(node):
+                self._parents[id(child)] = node
                 child_scope = id(child) if isinstance(child, SCOPE_NODES) else scope
                 self._record(child, child_scope)
                 stack.append((child, child_scope))
@@ -205,9 +132,7 @@ class PythonContext:
         else:
             kind = self._kind(node, scope, line, 0)
         source = self.untrusted_source(node, scope, line)
-        if source and kind not in DYNAMIC_KINDS:
-            kind = "untrusted_input"
-        return ArgInfo(kind, confidence_for(kind, source), text, source, via, assigned)
+        return ArgInfo.of(kind, text, source, via, assigned)
 
     def _kind(self, node: ast.AST, scope: int, line: int, depth: int) -> str:
         if isinstance(node, ast.Constant):
@@ -276,6 +201,35 @@ class PythonContext:
                         return source
         return None
 
+    def nearby_names(self, call: ast.Call) -> set[str]:
+        """Words naming what a call works on: identifiers and keywords in its arguments, the
+        variables its result is assigned to, and the enclosing function's name and parameters."""
+        words: set[str] = set()
+        for sub in ast.walk(call):
+            if isinstance(sub, ast.Name):
+                words |= name_words(sub.id)
+            elif isinstance(sub, ast.Attribute):
+                words |= name_words(sub.attr)
+            elif isinstance(sub, ast.keyword) and sub.arg:
+                words |= name_words(sub.arg)
+        node: ast.AST = call
+        while id(node) in self._parents:
+            node = self._parents[id(node)]
+            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for target in targets:
+                    for sub in ast.walk(target):
+                        if isinstance(sub, ast.Name):
+                            words |= name_words(sub.id)
+                        elif isinstance(sub, ast.Attribute):
+                            words |= name_words(sub.attr)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                words |= name_words(node.name)
+                for arg in node.args.args + node.args.kwonlyargs:
+                    words |= name_words(arg.arg)
+                break
+        return words
+
     def collect_strings(self, node: ast.AST, scope: int, line: int, depth: int = 0) -> list[str]:
         """All string literals that make up `node`, following traced variables."""
         strings: list[str] = []
@@ -300,6 +254,11 @@ def get_context(tree: ast.Module) -> PythonContext:
     context = PythonContext(tree)
     _cache.entry = (tree, context)
     return context
+
+
+def clear_context_cache() -> None:
+    """Drop this thread's cached context so the last parsed tree is not kept alive."""
+    _cache.__dict__.pop("entry", None)
 
 
 def call_argument(call: ast.Call, keywords: tuple[str, ...] = ()) -> ast.expr | None:

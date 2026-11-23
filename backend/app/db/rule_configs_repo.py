@@ -14,14 +14,13 @@ from backend.app.db.timeutil import to_iso, utcnow
 
 
 def default_config() -> dict[str, Any]:
-    """Every registered rule enabled at its default severity; report all confidences."""
-    from backend.app.engine.rules import all_rules  # engine import kept local to this helper
+    """Every registered rule enabled at its default severity; report all confidences.
 
-    return {
-        "version": 1,
-        "min_confidence": "low",
-        "rules": {rule.id: {"enabled": True, "severity": rule.default_severity} for rule in all_rules()},
-    }
+    Single source of truth: the engine's rule_config.default_config().
+    """
+    from backend.app.engine.rule_config import default_config as engine_default  # local: keeps db/ import-light
+
+    return engine_default()
 
 
 def _latest(conn: sqlite3.Connection) -> sqlite3.Row | None:
