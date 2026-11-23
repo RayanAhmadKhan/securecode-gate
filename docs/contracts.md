@@ -91,6 +91,18 @@ Code: `backend/app/errors.py` (`ErrorCode`, `ApiError`). Raise `ApiError(status,
 - Extract into a server-generated temp dir under `SCG_UPLOAD_TMP_DIR` and **delete it after the scan**
   (in a `finally` block). We keep only findings (with redacted snippets) and the ZIP's sha256.
 
+How it is enforced (`backend/app/upload/receive.py`, `backend/app/upload/safe_zip.py`):
+- The body is read only **after** login, CSRF and role checks. A `Content-Length` above
+  10 MB + 64 KB (multipart overhead) is rejected before reading; a chunked body is counted while
+  streaming and cut off at the same limit. The file part itself must be ≤ 10 MB.
+- Every entry is checked from the central directory before anything is written: count, name
+  (also rejects `\`-style `..`, `:` and control characters → `ZIP_PATH_TRAVERSAL`), symlink mode,
+  ratio, and declared total. Sizes are counted again while extracting, because headers can lie.
+- Encrypted entries, unsupported compression, duplicate names, or a file and a folder with the
+  same name → `ZIP_CORRUPT`. A ZIP with no entries has no `PK\x03\x04` header → `UPLOAD_NOT_ZIP`.
+- Only analysed files are extracted. The client's file name is never used as a path; it is kept,
+  reduced to its last component without control characters (max 200 chars), for display only.
+
 ---
 
 ## 5. Finding (engine output)
@@ -195,7 +207,7 @@ Defined in `backend/app/db/schema.sql` (applied automatically on startup).
 |---|---|
 | `users` | id, username UNIQUE, password_hash, role (`admin`/`analyst`/`viewer`), failed_logins, locked_until, created_at |
 | `sessions` | id (= sha256 of token), user_id, csrf_token, created_at, expires_at |
-| `scans` | id, owner_id, original_filename, sha256, size_bytes, file_count, status (`queued`/`completed`/`rejected`/`failed`), error_code, rule_config_version, engine_version, started_at, finished_at, duration_ms |
+| `scans` | id, owner_id, original_filename, sha256, size_bytes, file_count, status (`queued`/`completed`/`rejected`/`failed`), error_code, rule_config_version, engine_version, started_at, finished_at, duration_ms, files_ignored, skipped_json |
 | `findings` | id, scan_id, rule_id, rule_name, rule_version, language, file_path, line, "column", end_line, snippet, severity, confidence, message, recommendation, cwe, evidence_json, fingerprint, status (`open`/`suppressed`) |
 | `suppressions` | id, finding_id, fingerprint, reason (10–500 chars), created_by, created_at, revoked_by, revoked_at |
 | `rule_configs` | version PK, config_json, changed_by, changed_at, change_note |
@@ -296,23 +308,42 @@ Response `201`:
   "started_at": "2026-11-22T14:05:09Z",
   "finished_at": "2026-11-22T14:05:10Z",
   "duration_ms": 812,
+  "files_ignored": 5,
+  "skipped_files": [{"path": "app/legacy.py", "reason": "syntax_error"}],
   "summary": {"critical": 1, "high": 4, "medium": 2, "low": 0, "suppressed": 1}
 }
 ```
-`summary` is computed from findings (not a DB column).
+- `summary` is computed from findings (not a DB column): **open** findings per severity, plus the
+  number of suppressed findings.
+- `file_count` = analysable files extracted; `files_ignored` = other files in the ZIP.
+- `skipped_files` = analysable files the engine could not read or parse (`syntax_error`,
+  `not_utf8`, `binary`, `unparseable`, `rule_error:<id>` …), at most 200 entries. They are shown so an
+  unparseable file cannot silently hide findings.
+- The scan always uses the **current** rule config. If none exists yet, version 1 (all rules
+  enabled at their default severity) is created and audited as `config.change`.
 
 A rejected upload returns the matching error (e.g. `400 ZIP_PATH_TRAVERSAL`) **and** a scan row is
-stored with `status: "rejected"` and that `error_code`, plus a `scan.rejected` audit event.
-Other errors: `403 FORBIDDEN` (viewer), `429 RATE_LIMITED`, `403 CSRF_FAILED`.
+stored with `status: "rejected"` and that `error_code`, plus `scan.submit` and `scan.rejected` audit
+events. The `scan.rejected` details include `error_code` and `filename`. If the upload was cut off
+before it was read completely, `sha256` is `""` and `original_filename` may be `"(unknown)"`.
 
-### GET /api/scans?status=completed&q=shop
-`q` searches `original_filename`. Response `200`:
+If the engine or storage fails, the scan is stored as `failed` with `error_code: "INTERNAL_ERROR"`,
+a `scan.failed` event is written, and the response is a generic `500 INTERNAL_ERROR`.
+
+Other errors: `401 AUTH_REQUIRED`, `403 FORBIDDEN` (viewer), `403 CSRF_FAILED`, `429 RATE_LIMITED`
+(10 uploads/min per user, with `Retry-After`), `422 VALIDATION_ERROR` (no `file` field).
+
+### GET /api/scans?status=completed&q=shop&limit=100
+`q` matches `original_filename` case-insensitively (plain text, no wildcards, max 100 chars).
+`status` must be one of the four statuses. `limit` 1–500, default 100. Newest first. Response `200`:
 ```json
 {"items": [ { "...scan object as above..." } ]}
 ```
 
 ### GET /api/scans/{id}
-Response `200`: one scan object. `404 NOT_FOUND` if it does not exist.
+Response `200`: one scan object. Unknown **and** malformed ids both get the same `404 NOT_FOUND`.
+All roles may read all scans, so there is no per-record 403 here; the role check runs before the
+lookup, so a 403 never depends on whether the id exists.
 
 ### GET /api/scans/{id}/findings?severity=high&confidence=&rule_id=&status=open
 Response `200`:
@@ -348,7 +379,9 @@ Response `200`:
   ]
 }
 ```
-`suppression` is `null` for open findings.
+`suppression` is `null` for open findings. Findings are ordered most severe first, then by file,
+line and column. Filters must be valid values (`severity`, `confidence`, `status` from their fixed
+sets; `rule_id` like `PY002`), otherwise `422 VALIDATION_ERROR`. Unknown scan → `404 NOT_FOUND`.
 
 ### POST /api/findings/{id}/suppress
 Request:
