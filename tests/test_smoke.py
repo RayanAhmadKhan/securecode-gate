@@ -11,16 +11,16 @@ IMPLEMENTED_ROUTES = [
     ("get", "/api/scans"),
     ("get", "/api/scans/some-id"),
     ("get", "/api/scans/some-id/findings"),
-]
-
-STUB_ROUTES = [
     ("post", "/api/findings/some-id/suppress"),
     ("post", "/api/findings/some-id/unsuppress"),
-    ("get", "/api/scans/some-id/report"),
     ("get", "/api/admin/rules"),
     ("put", "/api/admin/rules"),
     ("get", "/api/admin/audit"),
     ("post", "/api/admin/users"),
+]
+
+STUB_ROUTES = [
+    ("get", "/api/scans/some-id/report"),
 ]
 
 
