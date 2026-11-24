@@ -30,7 +30,7 @@ from backend.app.auth.dependencies import ANY_ROLE, client_ip, require_role
 from backend.app.auth.rate_limit import get_limiter
 from backend.app.auth.sessions import Session
 from backend.app.config import Settings
-from backend.app.db import audit_repo, findings_repo, rule_configs_repo, scans_repo
+from backend.app.db import audit_repo, findings_repo, rule_configs_repo, scans_repo, suppressions_repo
 from backend.app.db.connection import get_db
 from backend.app.db.timeutil import to_iso, utcnow
 from backend.app.engine import ENGINE_VERSION
@@ -180,6 +180,8 @@ async def submit_scan(
         try:
             result = await run_in_threadpool(run_scan, project.root, config)
             stored = findings_repo.insert_many(conn, scan_id, result.findings)
+            # FR-5: a suppression follows the code (fingerprint) into every later scan.
+            carried_over = suppressions_repo.apply_to_scan(conn, scan_id)
         except Exception:
             logger.exception("scan %s failed", scan_id)  # details stay in the server log
             scans_repo.finish(conn, scan_id, status="failed", error_code=ErrorCode.INTERNAL_ERROR,
@@ -194,9 +196,9 @@ async def submit_scan(
                           file_count=project.file_count, files_ignored=project.files_ignored,
                           skipped=_skipped(result))
         audit_repo.log_event(conn, session.user, "scan.completed", target, "success", ip,
-                             {"findings": stored, "file_count": project.file_count,
-                              "skipped": len(result.skipped), "rule_config_version": version,
-                              "duration_ms": duration})
+                             {"findings": stored, "suppressed_by_earlier_decision": carried_over,
+                              "file_count": project.file_count, "skipped": len(result.skipped),
+                              "rule_config_version": version, "duration_ms": duration})
         return _scan_json(conn, scans_repo.get(conn, scan_id))
     finally:
         shutil.rmtree(workdir, ignore_errors=True)  # we never keep uploaded source code
