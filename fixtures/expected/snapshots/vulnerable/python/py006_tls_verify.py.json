@@ -1,0 +1,72 @@
+{
+  "fixture": "fixtures/vulnerable/python/py006_tls_verify.py",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "PY006",
+      "rule_name": "TLS certificate verification disabled",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py006_tls_verify.py",
+      "line": 11,
+      "column": 11,
+      "end_line": 11,
+      "snippet": "return requests.get(url, verify=False)  # expect: PY006",
+      "severity": "medium",
+      "confidence": "high",
+      "message": "requests.get() is called with verify=False, so TLS certificates are not checked and anyone on the network path can intercept or change the traffic.",
+      "recommendation": "Remove verify=False. If the server uses a private CA, pass its bundle instead: verify=\"/path/to/ca.pem\".",
+      "cwe": "CWE-295",
+      "evidence": {
+        "call": "requests.get",
+        "verify": false,
+        "confidence_reason": "requests.get() is an HTTP client call from a known library"
+      },
+      "fingerprint": "e4874cd0d6dbda239f11d6121996fb8d7b7b57eedca2fc13b148c2d6b6856681"
+    },
+    {
+      "rule_id": "PY006",
+      "rule_name": "TLS certificate verification disabled",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py006_tls_verify.py",
+      "line": 15,
+      "column": 11,
+      "end_line": 15,
+      "snippet": "return http.post(url, json=payload, verify=False, timeout=5)  # expect: PY006",
+      "severity": "medium",
+      "confidence": "high",
+      "message": "requests.post() is called with verify=False, so TLS certificates are not checked and anyone on the network path can intercept or change the traffic.",
+      "recommendation": "Remove verify=False. If the server uses a private CA, pass its bundle instead: verify=\"/path/to/ca.pem\".",
+      "cwe": "CWE-295",
+      "evidence": {
+        "call": "requests.post",
+        "verify": false,
+        "confidence_reason": "requests.post() is an HTTP client call from a known library"
+      },
+      "fingerprint": "5b56eb32e1ea38e3225f312f5d29e0008e4551a38e2152ec2f1ba781949b3b8b"
+    },
+    {
+      "rule_id": "PY006",
+      "rule_name": "TLS certificate verification disabled",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py006_tls_verify.py",
+      "line": 19,
+      "column": 11,
+      "end_line": 19,
+      "snippet": "return session.get(url, verify=False)  # expect: PY006",
+      "severity": "medium",
+      "confidence": "medium",
+      "message": "session.get() is called with verify=False, so TLS certificates are not checked and anyone on the network path can intercept or change the traffic.",
+      "recommendation": "Remove verify=False. If the server uses a private CA, pass its bundle instead: verify=\"/path/to/ca.pem\".",
+      "cwe": "CWE-295",
+      "evidence": {
+        "call": "session.get",
+        "verify": false,
+        "confidence_reason": ".get() looks like an HTTP client/session call"
+      },
+      "fingerprint": "9de331ad2817f503ea7efcd30951502581f1b0534da837f9029e2fd14de49583"
+    }
+  ]
+}

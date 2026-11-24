@@ -1,0 +1,97 @@
+{
+  "fixture": "fixtures/vulnerable/javascript/js003_command.js",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "JS003",
+      "rule_name": "Shell command built from strings (child_process.exec)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/js003_command.js",
+      "line": 10,
+      "column": 2,
+      "end_line": 10,
+      "snippet": "exec(\"ping -c 1 \" + host); // expect: JS003",
+      "severity": "high",
+      "confidence": "high",
+      "message": "child_process.exec() runs a string built by concatenation through a shell; shell metacharacters in the inserted value (; | && $()) let an attacker run extra commands.",
+      "recommendation": "Use execFile/spawn with an argument array and no shell, e.g. execFile(\"ping\", [\"-c\", \"1\", host]), and validate inputs against an allow-list.",
+      "cwe": "CWE-78",
+      "evidence": {
+        "call": "child_process.exec",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation"
+      },
+      "fingerprint": "06c4e5e2708d31f22af4e7033644aab09daad6b46e6cc8acd2e54dd4680755bc"
+    },
+    {
+      "rule_id": "JS003",
+      "rule_name": "Shell command built from strings (child_process.exec)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/js003_command.js",
+      "line": 14,
+      "column": 2,
+      "end_line": 14,
+      "snippet": "cp.execSync(`tar czf ${name}.tgz data`); // expect: JS003",
+      "severity": "high",
+      "confidence": "high",
+      "message": "child_process.execSync() runs a string built with a template literal through a shell; shell metacharacters in the inserted value (; | && $()) let an attacker run extra commands.",
+      "recommendation": "Use execFile/spawn with an argument array and no shell, e.g. execFile(\"ping\", [\"-c\", \"1\", host]), and validate inputs against an allow-list.",
+      "cwe": "CWE-78",
+      "evidence": {
+        "call": "child_process.execSync",
+        "arg_kind": "template",
+        "confidence_reason": "argument is built with a template literal"
+      },
+      "fingerprint": "b04cad26a10b729c08fecf55c50a4a000513d686c1f537854654cbf52af30e7d"
+    },
+    {
+      "rule_id": "JS003",
+      "rule_name": "Shell command built from strings (child_process.exec)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/js003_command.js",
+      "line": 18,
+      "column": 2,
+      "end_line": 18,
+      "snippet": "run(\"ls \" + req.query.dir); // expect: JS003",
+      "severity": "high",
+      "confidence": "high",
+      "message": "child_process.execSync() runs a string built by concatenation containing req.query through a shell; shell metacharacters in the inserted value (; | && $()) let an attacker run extra commands.",
+      "recommendation": "Use execFile/spawn with an argument array and no shell, e.g. execFile(\"ping\", [\"-c\", \"1\", host]), and validate inputs against an allow-list.",
+      "cwe": "CWE-78",
+      "evidence": {
+        "call": "child_process.execSync",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation; it includes data from req.query",
+        "source": "req.query"
+      },
+      "fingerprint": "13446af023c238d0e04fd8663fde4fcca561f0bfe5ed227b96e76cb50421b600"
+    },
+    {
+      "rule_id": "JS003",
+      "rule_name": "Shell command built from strings (child_process.exec)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/js003_command.js",
+      "line": 23,
+      "column": 2,
+      "end_line": 23,
+      "snippet": "require(\"child_process\").exec(cmd); // expect: JS003",
+      "severity": "high",
+      "confidence": "high",
+      "message": "child_process.exec() runs `cmd`, which holds a string built by concatenation through a shell; shell metacharacters in the inserted value (; | && $()) let an attacker run extra commands.",
+      "recommendation": "Use execFile/spawn with an argument array and no shell, e.g. execFile(\"ping\", [\"-c\", \"1\", host]), and validate inputs against an allow-list.",
+      "cwe": "CWE-78",
+      "evidence": {
+        "call": "child_process.exec",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation (via variable `cmd` assigned on line 22)",
+        "via_variable": "cmd",
+        "assigned_line": 22
+      },
+      "fingerprint": "5e9e8d3f6b61d7c14aad6e9feb64ad0ae1b9170189c51b7a3b6d3e2fc97966ab"
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "fixture": "fixtures/vulnerable/javascript/js002_xss.js",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "JS002",
+      "rule_name": "HTML injection sink (innerHTML/outerHTML/document.write)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/js002_xss.js",
+      "line": 6,
+      "column": 2,
+      "end_line": 6,
+      "snippet": "el.innerHTML = \"<b>\" + name + \"</b>\"; // expect: JS002",
+      "severity": "high",
+      "confidence": "high",
+      "message": ".innerHTML = receives a string built by concatenation, which the browser parses as HTML; markup or script in that value runs in the page (cross-site scripting).",
+      "recommendation": "Build DOM nodes with document.createElement() and set text with textContent. If HTML is truly needed, sanitise it with a vetted library (e.g. DOMPurify) first.",
+      "cwe": "CWE-79",
+      "evidence": {
+        "sink": "innerHTML",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation"
+      },
+      "fingerprint": "d36f2f651ccbb84b5fc923656674e6ce04110126ec18a1445e787b98b329e04d"
+    },
+    {
+      "rule_id": "JS002",
+      "rule_name": "HTML injection sink (innerHTML/outerHTML/document.write)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/js002_xss.js",
+      "line": 10,
+      "column": 2,
+      "end_line": 10,
+      "snippet": "document.getElementById(\"c\").innerHTML = comment; // expect: JS002",
+      "severity": "high",
+      "confidence": "medium",
+      "message": ".innerHTML = receives the variable `comment`, which the browser parses as HTML; markup or script in that value runs in the page (cross-site scripting).",
+      "recommendation": "Build DOM nodes with document.createElement() and set text with textContent. If HTML is truly needed, sanitise it with a vetted library (e.g. DOMPurify) first.",
+      "cwe": "CWE-79",
+      "evidence": {
+        "sink": "innerHTML",
+        "arg_kind": "variable",
+        "confidence_reason": "argument is a variable"
+      },
+      "fingerprint": "81c1eed040f849bebbd7ec0025897d0bd4bde50defe32ca5e623721727cf1a18"
+    },
+    {
+      "rule_id": "JS002",
+      "rule_name": "HTML injection sink (innerHTML/outerHTML/document.write)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/js002_xss.js",
+      "line": 14,
+      "column": 2,
+      "end_line": 14,
+      "snippet": "el.outerHTML = `<div>${location.hash}</div>`; // expect: JS002",
+      "severity": "high",
+      "confidence": "high",
+      "message": ".outerHTML = receives a string built with a template literal containing location.hash, which the browser parses as HTML; markup or script in that value runs in the page (cross-site scripting).",
+      "recommendation": "Build DOM nodes with document.createElement() and set text with textContent. If HTML is truly needed, sanitise it with a vetted library (e.g. DOMPurify) first.",
+      "cwe": "CWE-79",
+      "evidence": {
+        "sink": "outerHTML",
+        "arg_kind": "template",
+        "confidence_reason": "argument is built with a template literal; it includes data from location.hash",
+        "source": "location.hash"
+      },
+      "fingerprint": "cc077aaf939a75a8f4ffcf7ec306dedd0d7d9431ef6fcfc65aa8f7b001a649b6"
+    },
+    {
+      "rule_id": "JS002",
+      "rule_name": "HTML injection sink (innerHTML/outerHTML/document.write)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/js002_xss.js",
+      "line": 18,
+      "column": 2,
+      "end_line": 18,
+      "snippet": "document.write(msg); // expect: JS002",
+      "severity": "high",
+      "confidence": "medium",
+      "message": "document.write() receives the variable `msg`, which the browser parses as HTML; markup or script in that value runs in the page (cross-site scripting).",
+      "recommendation": "Build DOM nodes with document.createElement() and set text with textContent. If HTML is truly needed, sanitise it with a vetted library (e.g. DOMPurify) first.",
+      "cwe": "CWE-79",
+      "evidence": {
+        "sink": "document.write",
+        "arg_kind": "variable",
+        "confidence_reason": "argument is a variable"
+      },
+      "fingerprint": "d299a556859601e637f83324533e20779147090cd552a789991f140c469ca97e"
+    },
+    {
+      "rule_id": "JS002",
+      "rule_name": "HTML injection sink (innerHTML/outerHTML/document.write)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/js002_xss.js",
+      "line": 22,
+      "column": 2,
+      "end_line": 22,
+      "snippet": "list.insertAdjacentHTML(\"beforeend\", \"<li>\" + item + \"</li>\"); // expect: JS002",
+      "severity": "high",
+      "confidence": "high",
+      "message": "insertAdjacentHTML() receives a string built by concatenation, which the browser parses as HTML; markup or script in that value runs in the page (cross-site scripting).",
+      "recommendation": "Build DOM nodes with document.createElement() and set text with textContent. If HTML is truly needed, sanitise it with a vetted library (e.g. DOMPurify) first.",
+      "cwe": "CWE-79",
+      "evidence": {
+        "sink": "insertAdjacentHTML",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation"
+      },
+      "fingerprint": "6218450f7eef7fcd7f31a833528f8ec67a3ddef65d6664025284b6e58f74c867"
+    },
+    {
+      "rule_id": "JS002",
+      "rule_name": "HTML injection sink (innerHTML/outerHTML/document.write)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/js002_xss.js",
+      "line": 26,
+      "column": 2,
+      "end_line": 26,
+      "snippet": "el.innerHTML += extra; // expect: JS002",
+      "severity": "high",
+      "confidence": "medium",
+      "message": ".innerHTML += receives the variable `extra`, which the browser parses as HTML; markup or script in that value runs in the page (cross-site scripting).",
+      "recommendation": "Build DOM nodes with document.createElement() and set text with textContent. If HTML is truly needed, sanitise it with a vetted library (e.g. DOMPurify) first.",
+      "cwe": "CWE-79",
+      "evidence": {
+        "sink": "innerHTML",
+        "arg_kind": "variable",
+        "confidence_reason": "argument is a variable"
+      },
+      "fingerprint": "d8add4da88110c75d24aaa1dc4786923b636bba47ecaae693833636a3c997de5"
+    }
+  ]
+}

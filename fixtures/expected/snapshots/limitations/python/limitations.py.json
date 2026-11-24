@@ -1,0 +1,56 @@
+{
+  "fixture": "fixtures/limitations/python/limitations.py",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "PY005",
+      "rule_name": "Weak hash algorithm",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "limitations/python/limitations.py",
+      "line": 36,
+      "column": 11,
+      "end_line": 36,
+      "snippet": "return hashlib.md5(url.encode()).hexdigest()  # known-fp: PY005",
+      "severity": "medium",
+      "confidence": "high",
+      "message": "MD5 is used on what looks like password or secret data; it is broken for security purposes (collisions are practical and it is far too fast for password hashing).",
+      "recommendation": "Use SHA-256 or better for integrity; for passwords use a slow, salted algorithm (bcrypt, scrypt, argon2, or hashlib.pbkdf2_hmac). If MD5/SHA-1 is only a non-security checksum, pass usedforsecurity=False to make that explicit.",
+      "cwe": "CWE-327",
+      "evidence": {
+        "call": "hashlib.md5",
+        "algorithm": "md5",
+        "near_sensitive_name": true,
+        "sensitive_words": [
+          "token"
+        ],
+        "confidence_reason": "used next to names suggesting secrets: token"
+      },
+      "fingerprint": "d4cbc2f929893661bd7f6cbe50a9726cb75af1392340a07faeee704163bc6d55"
+    },
+    {
+      "rule_id": "GEN001",
+      "rule_name": "Hardcoded secret",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "limitations/python/limitations.py",
+      "line": 39,
+      "column": 0,
+      "end_line": 39,
+      "snippet": "api_key_fingerprint = \"[REDACTED]\"  # known-fp: GEN001",
+      "severity": "high",
+      "confidence": "medium",
+      "message": "`api_key_fingerprint` is set to a hardcoded 32-character value that looks like a secret (entropy 3.6 bits/char); anyone with the code, or its history, has it.",
+      "recommendation": "Remove the secret from source code and rotate it (it is in version history). Load it at runtime from an environment variable or a secrets manager.",
+      "cwe": "CWE-798",
+      "evidence": {
+        "name": "api_key_fingerprint",
+        "name_strength": "strong",
+        "length": 32,
+        "entropy": 3.64,
+        "confidence_reason": "strong secret name and a 32-character literal with entropy 3.64 bits/char"
+      },
+      "fingerprint": "af444ac5f1573b59f65dd9232b6ebf43759400dc23de72121cbccea81d0e784e"
+    }
+  ]
+}

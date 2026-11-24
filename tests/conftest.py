@@ -21,6 +21,21 @@ TEST_PASSWORD = "correct-horse-battery-staple"
 GENERATED_ZIPS = Path(__file__).resolve().parents[1] / "fixtures" / "malicious_zips"
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--update-snapshots",
+        action="store_true",
+        default=False,
+        help="Rewrite fixtures/expected/ from the current engine output (tests/test_t3_regression.py). "
+        "Use only for a deliberate engine change, and review the diff before committing.",
+    )
+
+
+@pytest.fixture(scope="session")
+def update_snapshots(request: pytest.FixtureRequest) -> bool:
+    return bool(request.config.getoption("--update-snapshots"))
+
+
 @pytest.fixture(scope="session")
 def malicious_zips(tmp_path_factory) -> dict[str, Path]:
     """The generated attack ZIPs, keyed by case name (see scripts/make_malicious_zips.py).

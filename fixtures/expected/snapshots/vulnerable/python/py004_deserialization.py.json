@@ -1,0 +1,141 @@
+{
+  "fixture": "fixtures/vulnerable/python/py004_deserialization.py",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "PY004",
+      "rule_name": "Unsafe deserialization",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py004_deserialization.py",
+      "line": 14,
+      "column": 11,
+      "end_line": 14,
+      "snippet": "return pickle.loads(blob)  # expect: PY004",
+      "severity": "high",
+      "confidence": "medium",
+      "message": "pickle.loads() deserializes the variable `blob`; a crafted payload can run arbitrary code while it is being loaded.",
+      "recommendation": "Never load pickle/marshal data from an untrusted source; use JSON for data exchange. For YAML use yaml.safe_load() or yaml.load(data, Loader=yaml.SafeLoader).",
+      "cwe": "CWE-502",
+      "evidence": {
+        "call": "pickle.loads",
+        "arg_kind": "variable",
+        "confidence_reason": "argument is a variable"
+      },
+      "fingerprint": "f08cb9918166975bee7c290e03af799145babd6d663c30b2f415440901153b20"
+    },
+    {
+      "rule_id": "PY004",
+      "rule_name": "Unsafe deserialization",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py004_deserialization.py",
+      "line": 18,
+      "column": 11,
+      "end_line": 18,
+      "snippet": "return pickle.loads(request.data)  # expect: PY004",
+      "severity": "high",
+      "confidence": "high",
+      "message": "pickle.loads() deserializes data from request.data; a crafted payload can run arbitrary code while it is being loaded.",
+      "recommendation": "Never load pickle/marshal data from an untrusted source; use JSON for data exchange. For YAML use yaml.safe_load() or yaml.load(data, Loader=yaml.SafeLoader).",
+      "cwe": "CWE-502",
+      "evidence": {
+        "call": "pickle.loads",
+        "arg_kind": "untrusted_input",
+        "confidence_reason": "argument comes from request data, user input or command-line arguments",
+        "source": "request.data"
+      },
+      "fingerprint": "7a776de8e39fd2833829673709ea0631a6a9d24a7c8a02abfde3a5ca1efd8559"
+    },
+    {
+      "rule_id": "PY004",
+      "rule_name": "Unsafe deserialization",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py004_deserialization.py",
+      "line": 23,
+      "column": 15,
+      "end_line": 23,
+      "snippet": "return pickle.load(handle)  # expect: PY004",
+      "severity": "high",
+      "confidence": "medium",
+      "message": "pickle.load() deserializes the variable `handle`; a crafted payload can run arbitrary code while it is being loaded.",
+      "recommendation": "Never load pickle/marshal data from an untrusted source; use JSON for data exchange. For YAML use yaml.safe_load() or yaml.load(data, Loader=yaml.SafeLoader).",
+      "cwe": "CWE-502",
+      "evidence": {
+        "call": "pickle.load",
+        "arg_kind": "variable",
+        "confidence_reason": "argument is a variable"
+      },
+      "fingerprint": "b7b5641acacdb0a851e53d520d1ba2413bf1450add1becdff0568c57335f9b08"
+    },
+    {
+      "rule_id": "PY004",
+      "rule_name": "Unsafe deserialization",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py004_deserialization.py",
+      "line": 27,
+      "column": 11,
+      "end_line": 27,
+      "snippet": "return yaml.load(text)  # expect: PY004",
+      "severity": "high",
+      "confidence": "medium",
+      "message": "yaml.load() deserializes the variable `text`; a crafted payload can run arbitrary code while it is being loaded.",
+      "recommendation": "Never load pickle/marshal data from an untrusted source; use JSON for data exchange. For YAML use yaml.safe_load() or yaml.load(data, Loader=yaml.SafeLoader).",
+      "cwe": "CWE-502",
+      "evidence": {
+        "call": "yaml.load",
+        "arg_kind": "variable",
+        "confidence_reason": "argument is a variable",
+        "loader": "default (unsafe in PyYAML < 5.1)"
+      },
+      "fingerprint": "941e88c6f17bbed20f37807d90c5c5d6b64472787545912afd712c0a6d4e895c"
+    },
+    {
+      "rule_id": "PY004",
+      "rule_name": "Unsafe deserialization",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py004_deserialization.py",
+      "line": 31,
+      "column": 11,
+      "end_line": 31,
+      "snippet": "return yaml.load(text, Loader=yaml.Loader)  # expect: PY004",
+      "severity": "high",
+      "confidence": "medium",
+      "message": "yaml.load() deserializes the variable `text`; a crafted payload can run arbitrary code while it is being loaded.",
+      "recommendation": "Never load pickle/marshal data from an untrusted source; use JSON for data exchange. For YAML use yaml.safe_load() or yaml.load(data, Loader=yaml.SafeLoader).",
+      "cwe": "CWE-502",
+      "evidence": {
+        "call": "yaml.load",
+        "arg_kind": "variable",
+        "confidence_reason": "argument is a variable",
+        "loader": "Loader"
+      },
+      "fingerprint": "c4debfa004c96b7461b840dc6b4ba200cd522ac5581e30bf0e870d9e2ad940ce"
+    },
+    {
+      "rule_id": "PY004",
+      "rule_name": "Unsafe deserialization",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py004_deserialization.py",
+      "line": 35,
+      "column": 11,
+      "end_line": 35,
+      "snippet": "return marshal.loads(data)  # expect: PY004",
+      "severity": "high",
+      "confidence": "medium",
+      "message": "marshal.loads() deserializes the variable `data`; a crafted payload can run arbitrary code while it is being loaded.",
+      "recommendation": "Never load pickle/marshal data from an untrusted source; use JSON for data exchange. For YAML use yaml.safe_load() or yaml.load(data, Loader=yaml.SafeLoader).",
+      "cwe": "CWE-502",
+      "evidence": {
+        "call": "marshal.loads",
+        "arg_kind": "variable",
+        "confidence_reason": "argument is a variable"
+      },
+      "fingerprint": "40e6a3eb6dba19636aab84ade77c426af9d3ec6db6bc103396aadb355cdb8aeb"
+    }
+  ]
+}

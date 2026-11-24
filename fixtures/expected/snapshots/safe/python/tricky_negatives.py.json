@@ -1,0 +1,5 @@
+{
+  "fixture": "fixtures/safe/python/tricky_negatives.py",
+  "rule_config": "default",
+  "findings": []
+}

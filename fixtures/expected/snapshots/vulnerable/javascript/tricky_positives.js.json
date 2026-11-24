@@ -1,0 +1,144 @@
+{
+  "fixture": "fixtures/vulnerable/javascript/tricky_positives.js",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "JS003",
+      "rule_name": "Shell command built from strings (child_process.exec)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/tricky_positives.js",
+      "line": 8,
+      "column": 2,
+      "end_line": 8,
+      "snippet": "shell(\"ls \" + dir); // expect: JS003",
+      "severity": "high",
+      "confidence": "high",
+      "message": "child_process.exec() runs a string built by concatenation through a shell; shell metacharacters in the inserted value (; | && $()) let an attacker run extra commands.",
+      "recommendation": "Use execFile/spawn with an argument array and no shell, e.g. execFile(\"ping\", [\"-c\", \"1\", host]), and validate inputs against an allow-list.",
+      "cwe": "CWE-78",
+      "evidence": {
+        "call": "child_process.exec",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation"
+      },
+      "fingerprint": "341a121615e5712f1e6511bc32e6ba9d23d5cf7c767f1dec5d5ec77dcd534c87"
+    },
+    {
+      "rule_id": "JS002",
+      "rule_name": "HTML injection sink (innerHTML/outerHTML/document.write)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/tricky_positives.js",
+      "line": 12,
+      "column": 2,
+      "end_line": 12,
+      "snippet": "document.body.innerHTML = location.hash.slice(1); // expect: JS002",
+      "severity": "high",
+      "confidence": "high",
+      "message": ".innerHTML = receives data from location.hash, which the browser parses as HTML; markup or script in that value runs in the page (cross-site scripting).",
+      "recommendation": "Build DOM nodes with document.createElement() and set text with textContent. If HTML is truly needed, sanitise it with a vetted library (e.g. DOMPurify) first.",
+      "cwe": "CWE-79",
+      "evidence": {
+        "sink": "innerHTML",
+        "arg_kind": "untrusted_input",
+        "confidence_reason": "argument comes from request data, user input or command-line arguments",
+        "source": "location.hash"
+      },
+      "fingerprint": "aff8d3af189f44ef98e56204c7e3034aa7a7c699bf6ec41bfe3107fa104d2ebf"
+    },
+    {
+      "rule_id": "JS001",
+      "rule_name": "Code built from strings (eval/Function/string timers)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/tricky_positives.js",
+      "line": 16,
+      "column": 2,
+      "end_line": 16,
+      "snippet": "setTimeout(`alert(${x})`, 10); // expect: JS001",
+      "severity": "critical",
+      "confidence": "high",
+      "message": "setTimeout() turns a string built with a template literal into JavaScript code; anyone who controls that string can run arbitrary code in this context.",
+      "recommendation": "Do not turn strings into code. Parse data with JSON.parse(), and pass functions, not strings, to setTimeout/setInterval: setTimeout(() => refresh(), 1000).",
+      "cwe": "CWE-95",
+      "evidence": {
+        "call": "setTimeout",
+        "arg_kind": "template",
+        "confidence_reason": "argument is built with a template literal"
+      },
+      "fingerprint": "cbc711821a1828ec19c17257c9dfab8643226b5c69a98dde4adc5cd0af9a067b"
+    },
+    {
+      "rule_id": "JS004",
+      "rule_name": "SQL built from strings (.query)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/tricky_positives.js",
+      "line": 20,
+      "column": 9,
+      "end_line": 20,
+      "snippet": "return pool.query(\"SELECT * FROM t WHERE a = '\" + req.body.a + \"'\"); // expect: JS004",
+      "severity": "high",
+      "confidence": "high",
+      "message": ".query() receives a string built by concatenation containing req.body as the SQL text; values joined into the query can change its meaning (SQL injection).",
+      "recommendation": "Use placeholders and pass values separately, e.g. db.query(\"SELECT * FROM users WHERE id = ?\", [id]) (mysql) or pool.query(\"... WHERE id = $1\", [id]) (pg).",
+      "cwe": "CWE-89",
+      "evidence": {
+        "call": "query",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation; it includes data from req.body",
+        "source": "req.body",
+        "sql_keywords": true
+      },
+      "fingerprint": "9f3a381d70da33dd02b68200516af1517427e7c7fd029d323cbf936919acbac7"
+    },
+    {
+      "rule_id": "JS004",
+      "rule_name": "SQL built from strings (.query)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/tricky_positives.js",
+      "line": 25,
+      "column": 8,
+      "end_line": 25,
+      "snippet": "await conn.query(sql); // expect: JS004",
+      "severity": "high",
+      "confidence": "high",
+      "message": ".query() receives `sql`, which holds a string built with a template literal as the SQL text; values joined into the query can change its meaning (SQL injection).",
+      "recommendation": "Use placeholders and pass values separately, e.g. db.query(\"SELECT * FROM users WHERE id = ?\", [id]) (mysql) or pool.query(\"... WHERE id = $1\", [id]) (pg).",
+      "cwe": "CWE-89",
+      "evidence": {
+        "call": "query",
+        "arg_kind": "template",
+        "confidence_reason": "argument is built with a template literal (via variable `sql` assigned on line 24)",
+        "via_variable": "sql",
+        "assigned_line": 24,
+        "sql_keywords": true
+      },
+      "fingerprint": "00e5ed867b7342ba436451922841bf5a59f50f88eda6750e84513429030fb9c6"
+    },
+    {
+      "rule_id": "JS001",
+      "rule_name": "Code built from strings (eval/Function/string timers)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "vulnerable/javascript/tricky_positives.js",
+      "line": 29,
+      "column": 9,
+      "end_line": 29,
+      "snippet": "return window.eval(code); // expect: JS001",
+      "severity": "critical",
+      "confidence": "medium",
+      "message": "eval() turns the variable `code` into JavaScript code; anyone who controls that string can run arbitrary code in this context.",
+      "recommendation": "Do not turn strings into code. Parse data with JSON.parse(), and pass functions, not strings, to setTimeout/setInterval: setTimeout(() => refresh(), 1000).",
+      "cwe": "CWE-95",
+      "evidence": {
+        "call": "eval",
+        "arg_kind": "variable",
+        "confidence_reason": "argument is a variable"
+      },
+      "fingerprint": "d8e0e4d0bc5b489658f0240b2b4ee09155fccac427371d7dc9ffada845510276"
+    }
+  ]
+}

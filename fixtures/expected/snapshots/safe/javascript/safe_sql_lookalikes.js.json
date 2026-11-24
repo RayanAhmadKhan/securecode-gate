@@ -1,0 +1,5 @@
+{
+  "fixture": "fixtures/safe/javascript/safe_sql_lookalikes.js",
+  "rule_config": "default",
+  "findings": []
+}
