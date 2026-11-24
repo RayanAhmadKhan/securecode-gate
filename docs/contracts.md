@@ -251,7 +251,12 @@ Rules:
 - `column` is an SQL keyword: write it as `"column"` in queries.
 - `audit_events` is append-only: triggers `BEFORE UPDATE` / `BEFORE DELETE` raise
   `RAISE(ABORT, 'audit log is append-only')`.
-- Suppressions are never deleted; un-suppressing sets `revoked_by` / `revoked_at`.
+- Suppressions are never deleted; un-suppressing sets `revoked_by` / `revoked_at`. Enforced by
+  triggers: `DELETE` aborts ("suppressions are never deleted") and an `UPDATE` may only set the
+  revoke columns, once. A partial unique index allows one active suppression per fingerprint.
+- On startup, scans still `queued` (interrupted by a crash/restart) are set to `failed` with
+  `error_code: "INTERNAL_ERROR"` and audited as `scan.failed` (`backend/app/db/recovery.py`).
+  This assumes a single server process.
 
 ---
 
@@ -421,12 +426,23 @@ Request:
 ```json
 {"reason": "Test-only helper, never deployed; tracked in issue #12.", "confirm": true}
 ```
-`reason` 10–500 chars; `confirm` must be `true`. Response `200`: the updated finding object.
-Suppression is stored by fingerprint, so a rescan of the same code stays suppressed.
-Audit `finding.suppress`. Errors: `422 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 NOT_FOUND`.
+Analyst/admin. `reason` 10–500 chars **after trimming** spaces, no control characters (newlines
+and tabs are fine); `confirm` must be exactly `true`; no other fields. Response `200`: the updated
+finding object, with `suppression: {reason, created_by (username), created_at}`.
+
+Suppression is stored by **fingerprint**: every finding with that fingerprint is marked
+`suppressed`, in existing scans and in every later scan of the same code (shown with the same
+who/why). Changed code has a new fingerprint and is reported again. Audit `finding.suppress` with
+`scan_id`, `rule_id`, `fingerprint`, `reason` and `findings_affected`.
+Errors: `422 VALIDATION_ERROR` (bad body, or "This finding is already suppressed."),
+`403 FORBIDDEN` (viewer), `403 CSRF_FAILED`, `404 NOT_FOUND` (unknown or malformed id).
 
 ### POST /api/findings/{id}/unsuppress
-Request: `{"confirm": true}`. Admin only. Response `200`: the updated finding. Audit `finding.unsuppress`.
+Request: `{"confirm": true}`. **Admin only.** Revokes the active suppression for the finding's
+fingerprint (the row is kept as history with `revoked_by`/`revoked_at`) and reopens every finding
+with that fingerprint. Response `200`: the updated finding (`status: "open"`, `suppression: null`).
+Audit `finding.unsuppress` with the original reason and who suppressed it. Not suppressed →
+`422 VALIDATION_ERROR` ("This finding is not suppressed.").
 
 ### GET /api/scans/{id}/report?format=json|sarif
 Analyst/admin only. Returns a file download (`Content-Disposition: attachment`). Audit `report.export`.
@@ -500,16 +516,32 @@ Request (the server assigns the new version number):
   "confirm": true
 }
 ```
-Response `200`: the new config in the GET shape. Audit `config.change` with a before/after diff.
+Response `200`: the new config in the GET shape. Audit `config.change` with a before/after diff:
+```json
+{"from_version": 2, "to_version": 3, "change_note": "Lower PY005 to low for the demo project",
+ "changes": {"min_confidence": ["low", "medium"], "PY005": {"severity": ["medium", "low"]}}}
+```
+- PUT is a **full replacement**: rules left out run enabled at their default severity (they do
+  not keep the previous version's values). The stored version lists every rule explicitly.
+- Validated by `backend/app/engine/rule_config.py` (unknown rule ids and keys rejected, strict
+  booleans, fixed severity/confidence sets); `change_note` 3–500 chars; `confirm` must be `true`.
+  A config identical to the current one is rejected. Errors are `422 VALIDATION_ERROR` naming fields.
+- Older versions are never changed, and every scan keeps the `rule_config_version` it used.
 
-### GET /api/admin/audit?action=access.denied&actor=<user id>&limit=100
-`limit` default 100, max 500, newest first. Response `200`: `{"items": [ ...audit events... ]}`.
+### GET /api/admin/audit?action=access.denied&actor=analyst&outcome=denied&limit=100&before_id=500
+Newest first. `action` must be one of the audit actions; `actor` matches a user id **or** username;
+`outcome` is `success|denied|error`; `limit` 1–500 (default 100); `before_id` returns older events
+(paging). Response `200`: `{"items": [...], "next_before_id": 412}` (`null` when there are no more).
+Each event includes `actor_username`.
 
 ### POST /api/admin/users
 Request:
 ```json
 {"username": "viewer2", "password": "a-long-unique-passphrase", "role": "viewer"}
 ```
-Username 3–32 chars `[A-Za-z0-9_.-]`; password at least 12 chars; role one of the three roles.
+Username 3–32 chars `[A-Za-z0-9_.-]`; password at least 12 characters and at most 72 bytes;
+role one of the three roles; no other fields.
 Response `201`: `{"id": "...", "username": "viewer2", "role": "viewer", "created_at": "..."}`.
-Duplicate username → `422 VALIDATION_ERROR`. Audit `user.create` (never includes the password).
+Usernames are unique **ignoring case** (`Admin` is refused if `admin` exists) →
+`422 VALIDATION_ERROR` "That username is already taken.". Audit `user.create` with username and
+role only (never the password).

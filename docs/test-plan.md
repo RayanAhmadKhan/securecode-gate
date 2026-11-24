@@ -3,8 +3,8 @@
 Owner: Ghulam Dastgir (QA). "Actual" and "Pass/Fail" are updated whenever a test lands or the suite is
 re-run; the final run goes into `docs/test-results.md` .
 
-**Last run:** 2026-11-23, `pytest -q --cov=backend` → 506 passed, 1 skipped (the symlink test needs Linux; it
-runs on CI). Line + branch coverage of `backend/`: **93.8%** (CI fails below 70%).
+**Last run:** 2026-11-24, `pytest -q --cov=backend` → 561 passed, 1 skipped (the symlink test needs Linux; it
+runs on CI). Line + branch coverage of `backend/`: **93.9%** (CI fails below 70%).
 
 Pass/Fail values: **Pass**, **Fail**, **Partial** (some parts proven), **Pending** (not runnable yet).
 
@@ -81,9 +81,9 @@ directory. CI generates the ZIPs with `scripts/make_malicious_zips.py` before ru
 | TF.5 | Expired (idle / absolute) and forged sessions | 401 | As expected | `tests/test_auth_api.py::test_idle_expired_session_rejected`; `tests/test_auth_api.py::test_absolute_expired_session_rejected`; `tests/test_auth_api.py::test_forged_cookie_rejected` | Pass |
 | TF.6 | Unhandled server exception | 500 `INTERNAL_ERROR`, no stack trace, headers present | As expected | `tests/test_smoke.py::test_unhandled_exception_returns_generic_error_without_details` | Pass |
 | TF.7 | Audit log UPDATE / DELETE | Rejected by trigger | Rejected | `tests/test_db_schema.py::test_audit_events_cannot_be_updated`; `tests/test_db_schema.py::test_audit_events_cannot_be_deleted` | Pass |
-| TF.8 | Same ZIP submitted twice; suppress in the first | Two scans, same fingerprints, suppression carried over | Not run: scans + suppression API pending | `tests/test_tfinal.py` (planned) | Pending |
+| TF.8 | Same ZIP submitted twice; suppress in the first | Two scans, same fingerprints, suppression carried over with who/why | Second scan's matching finding is `suppressed` with the original reason and user; changed code is reported again | `tests/test_t1_seeded.py::test_rescanning_gives_identical_fingerprints`; `tests/test_suppression_api.py::test_rescan_of_same_code_stays_suppressed_with_who_and_why`; `tests/test_suppression_api.py::test_changed_code_is_not_suppressed` | Pass |
 | TF.9 | Engine raises during a scan | Scan `failed`, `INTERNAL_ERROR`, no stack trace | Engine side: a failing rule is recorded and the scan continues | `tests/test_engine_core.py::test_crashing_rule_is_recorded_not_raised` | Partial |
-| TF.10 | Server restart with a scan stuck in `queued` | DB persists; stuck scan marked `failed` | Not run | `tests/test_tfinal.py` (planned) | Pending |
+| TF.10 | Server restart with a scan stuck in `queued` | DB persists; stuck scan marked `failed` / `INTERNAL_ERROR` and audited | As expected; completed scans untouched | `tests/test_admin_api.py::test_startup_marks_interrupted_scans_failed` | Pass |
 | TF.11 | Our scanner on our own `backend/` and `frontend/` | Zero high/critical findings | Manual run 2026-11-22 on `backend/`: 0 findings | `tests/test_self_scan.py` (planned) | Partial |
-| TF.12 | Admin changes a rule severity, then rescan | New `rule_config_version` and severity on the new scan; `config.change` audited | Not run: admin API pending | `tests/test_config_traceability.py` (planned) | Pending |
+| TF.12 | Admin changes a rule severity, then rescan | New `rule_config_version` and severity on the new scan; `config.change` audited | Scan 1 used v1 (PY005 medium), scan 2 used v2 (PY005 low); scan 1 still reports v1; audit diff recorded | `tests/test_admin_api.py::test_config_change_applies_to_the_next_scan`; `tests/test_admin_api.py::test_put_creates_a_new_version_with_diff` | Pass |
 | TF.13 | Frontend renders attacker-controlled snippet text | Never parsed as HTML; CSP-compatible pages | No `innerHTML`/`eval`, no inline scripts/handlers/styles | `tests/test_frontend.py::test_js_never_turns_data_into_html`; `tests/test_frontend.py::test_markup_is_csp_compatible` | Pass |
