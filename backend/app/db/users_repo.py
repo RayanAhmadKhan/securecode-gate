@@ -29,7 +29,16 @@ class User:
         return {"id": self.id, "username": self.username, "role": self.role}
 
 
-_COLUMNS = "id, username, password_hash, role, failed_logins, locked_until, created_at"
+# Complete literal statements: CLAUDE.md allows no SQL built at runtime (no f-strings or "+"),
+# so the column list is repeated. tests/test_sql_literals.py keeps both lists equal to the table.
+_GET_BY_ID = (
+    "SELECT id, username, password_hash, role, failed_logins, locked_until, created_at "
+    "FROM users WHERE id = ?"
+)
+_GET_BY_USERNAME = (
+    "SELECT id, username, password_hash, role, failed_logins, locked_until, created_at "
+    "FROM users WHERE username = ?"
+)
 
 
 def _to_user(row: sqlite3.Row | None) -> User | None:
@@ -52,12 +61,12 @@ def create_user(conn: sqlite3.Connection, username: str, password_hash: str, rol
 
 
 def get_by_id(conn: sqlite3.Connection, user_id: str) -> User | None:
-    row = conn.execute(f"SELECT {_COLUMNS} FROM users WHERE id = ?", (user_id,)).fetchone()
+    row = conn.execute(_GET_BY_ID, (user_id,)).fetchone()
     return _to_user(row)
 
 
 def get_by_username(conn: sqlite3.Connection, username: str) -> User | None:
-    row = conn.execute(f"SELECT {_COLUMNS} FROM users WHERE username = ?", (username,)).fetchone()
+    row = conn.execute(_GET_BY_USERNAME, (username,)).fetchone()
     return _to_user(row)
 
 

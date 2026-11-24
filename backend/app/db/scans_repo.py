@@ -9,9 +9,20 @@ SCAN_STATUSES = ("queued", "completed", "rejected", "failed")
 MAX_SKIPPED_STORED = 200
 MAX_LIST_LIMIT = 500
 
-_COLUMNS = (
-    "id, owner_id, original_filename, sha256, size_bytes, file_count, status, error_code, "
-    "rule_config_version, engine_version, started_at, finished_at, duration_ms, files_ignored, skipped_json"
+# Complete literal statements: CLAUDE.md allows no SQL built at runtime (no f-strings or "+"),
+# so the column list is repeated. tests/test_sql_literals.py keeps both lists equal to the table.
+_GET = (
+    "SELECT id, owner_id, original_filename, sha256, size_bytes, file_count, status, error_code, "
+    "rule_config_version, engine_version, started_at, finished_at, duration_ms, files_ignored, skipped_json "
+    "FROM scans WHERE id = ?"
+)
+_LIST = (
+    "SELECT id, owner_id, original_filename, sha256, size_bytes, file_count, status, error_code, "
+    "rule_config_version, engine_version, started_at, finished_at, duration_ms, files_ignored, skipped_json "
+    "FROM scans "
+    "WHERE (? IS NULL OR status = ?) "
+    "AND (? IS NULL OR instr(lower(original_filename), lower(?)) > 0) "
+    "ORDER BY started_at DESC, rowid DESC LIMIT ?"
 )
 
 
@@ -67,7 +78,7 @@ def finish(
 
 
 def get(conn: sqlite3.Connection, scan_id: str) -> dict[str, Any] | None:
-    row = conn.execute(f"SELECT {_COLUMNS} FROM scans WHERE id = ?", (scan_id,)).fetchone()
+    row = conn.execute(_GET, (scan_id,)).fetchone()
     return dict(row) if row is not None else None
 
 
@@ -76,13 +87,7 @@ def list_scans(
 ) -> list[dict[str, Any]]:
     """Newest first. `query` matches the file name case-insensitively (no LIKE wildcards)."""
     limit = max(1, min(int(limit), MAX_LIST_LIMIT))
-    rows = conn.execute(
-        f"SELECT {_COLUMNS} FROM scans "
-        "WHERE (? IS NULL OR status = ?) "
-        "AND (? IS NULL OR instr(lower(original_filename), lower(?)) > 0) "
-        "ORDER BY started_at DESC, rowid DESC LIMIT ?",
-        (status, status, query, query, limit),
-    ).fetchall()
+    rows = conn.execute(_LIST, (status, status, query, query, limit)).fetchall()
     return [dict(row) for row in rows]
 
 
