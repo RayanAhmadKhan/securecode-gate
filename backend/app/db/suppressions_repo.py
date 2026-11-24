@@ -74,14 +74,16 @@ def revoke(conn: sqlite3.Connection, *, fingerprint: str, user_id: str) -> int:
 
 
 def apply_to_scan(conn: sqlite3.Connection, scan_id: str) -> int:
-    """Mark new findings of a scan suppressed when an active suppression covers their fingerprint."""
-    with conn:
-        cursor = conn.execute(
-            "UPDATE findings SET status = 'suppressed' WHERE scan_id = ? AND status = 'open' "
-            "AND fingerprint IN (SELECT fingerprint FROM suppressions WHERE revoked_at IS NULL)",
-            (scan_id,),
-        )
-        return cursor.rowcount
+    """Mark new findings of a scan suppressed when an active suppression covers their fingerprint.
+
+    Does not commit: it runs in the same transaction as findings_repo.insert_many (api/scans.py).
+    """
+    cursor = conn.execute(
+        "UPDATE findings SET status = 'suppressed' WHERE scan_id = ? AND status = 'open' "
+        "AND fingerprint IN (SELECT fingerprint FROM suppressions WHERE revoked_at IS NULL)",
+        (scan_id,),
+    )
+    return cursor.rowcount
 
 
 def history(conn: sqlite3.Connection, fingerprint: str) -> list[dict[str, Any]]:

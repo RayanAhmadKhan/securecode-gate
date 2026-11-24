@@ -320,13 +320,8 @@ def test_same_zip_twice_gives_two_scans_same_fingerprints_and_carries_suppressio
 FAILURE_POINTS = [
     pytest.param("backend.app.api.scans.run_scan", id="engine"),
     pytest.param("backend.app.db.findings_repo.insert_many", id="store_findings"),
-    pytest.param(
-        "backend.app.db.suppressions_repo.apply_to_scan", id="carry_suppressions",
-        # Known bug: insert_many commits before suppressions are carried over, so a failure at
-        # that step leaves the 'failed' scan with its findings. strict=True makes this test fail
-        # once the scan step is one transaction, as a reminder to remove the marker.
-        marks=pytest.mark.xfail(strict=True, reason="failed scan keeps findings stored before the failure"),
-    ),
+    # fails after the findings were inserted: the transaction must roll them back
+    pytest.param("backend.app.db.suppressions_repo.apply_to_scan", id="carry_suppressions"),
 ]
 
 
@@ -345,6 +340,7 @@ def test_scan_failure_is_safe_and_the_server_recovers(client, db, settings, logi
     [scan] = client.get("/api/scans").json()["items"]
     assert (scan["status"], scan["error_code"]) == ("failed", "INTERNAL_ERROR")
     assert findings(client, scan["id"]) == [], "a failed scan must not show partial results"
+    assert count(db, "findings") == 0, "partial findings must be rolled back, not just hidden"
     assert_safe_error(client.get(f"/api/scans/{scan['id']}/report"), 422, "VALIDATION_ERROR")
     assert [e["action"] for e in audit(db) if e["action"].startswith("scan.")] == ["scan.submit", "scan.failed"]
     assert audit(db, "scan.failed")[0]["details"] == {"error_code": "INTERNAL_ERROR"}

@@ -16,7 +16,11 @@ _COLUMNS = (
 
 
 def insert_many(conn: sqlite3.Connection, scan_id: str, findings: Iterable[Finding]) -> int:
-    """Store all findings of a scan in one transaction; returns how many were stored."""
+    """Insert all findings of a scan; returns how many were inserted.
+
+    Does not commit: the caller owns the transaction, so the findings are stored together with
+    the suppressions carried over to them, or not at all (see api/scans.py).
+    """
     rows = [
         (
             str(uuid.uuid4()), scan_id, f.rule_id, f.rule_name, f.rule_version, f.language,
@@ -26,13 +30,12 @@ def insert_many(conn: sqlite3.Connection, scan_id: str, findings: Iterable[Findi
         )
         for f in findings
     ]
-    with conn:  # commits on success, rolls back on error
-        conn.executemany(
-            'INSERT INTO findings (id, scan_id, rule_id, rule_name, rule_version, language, file_path, line, "column", '
-            "end_line, snippet, severity, confidence, message, recommendation, cwe, evidence_json, fingerprint, status) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')",
-            rows,
-        )
+    conn.executemany(
+        'INSERT INTO findings (id, scan_id, rule_id, rule_name, rule_version, language, file_path, line, "column", '
+        "end_line, snippet, severity, confidence, message, recommendation, cwe, evidence_json, fingerprint, status) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')",
+        rows,
+    )
     return len(rows)
 
 
