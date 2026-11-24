@@ -99,3 +99,20 @@ def severity_summary(conn: sqlite3.Connection, scan_id: str) -> dict[str, int]:
         else:
             summary[row["severity"]] += row["n"]
     return summary
+
+
+def fail_interrupted(conn: sqlite3.Connection, finished_at: str) -> list[str]:
+    """Restart recovery: scans still 'queued' when the server starts can never finish (the
+    process that ran them is gone). Mark them failed / INTERNAL_ERROR. Returns their ids.
+
+    Assumes one server process (the documented deployment); several workers sharing a DB would
+    need a per-process owner column instead.
+    """
+    with conn:
+        ids = [r["id"] for r in conn.execute("SELECT id FROM scans WHERE status = 'queued'")]
+        conn.execute(
+            "UPDATE scans SET status = 'failed', error_code = 'INTERNAL_ERROR', finished_at = ? "
+            "WHERE status = 'queued'",
+            (finished_at,),
+        )
+    return ids

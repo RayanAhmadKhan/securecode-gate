@@ -18,6 +18,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from backend.app.api import admin, auth, findings, reports, scans
 from backend.app.config import FRONTEND_DIR, Settings, load_settings
 from backend.app.db.connection import init_db
+from backend.app.db.recovery import recover_interrupted_scans
 from backend.app.engine import ENGINE_VERSION
 from backend.app.errors import ApiError, ErrorCode, error_response
 
@@ -114,6 +115,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         init_db(settings.db_path)
+        recover_interrupted_scans(settings.db_path)  # scans left 'queued' by a crash -> failed
         settings.upload_tmp_dir.mkdir(parents=True, exist_ok=True)
         yield
 

@@ -128,15 +128,25 @@ def list_events(
     action: str | None = None,
     actor_id: str | None = None,
     limit: int = 100,
+    *,
+    actor: str | None = None,
+    outcome: str | None = None,
+    before_id: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Newest first. Filters are bound as parameters; the SQL text itself is fixed."""
+    """Newest first. Filters are bound as parameters; the SQL text itself is fixed.
+
+    `actor` matches a user id or a username. `before_id` pages backwards (ids are increasing).
+    """
     limit = max(1, min(int(limit), MAX_LIMIT))
     rows = conn.execute(
-        "SELECT id, ts, actor_id, actor_role, action, target_type, target_id, outcome, ip, details_json "
-        "FROM audit_events "
-        "WHERE (? IS NULL OR action = ?) AND (? IS NULL OR actor_id = ?) "
-        "ORDER BY id DESC LIMIT ?",
-        (action, action, actor_id, actor_id, limit),
+        "SELECT a.id, a.ts, a.actor_id, u.username AS actor_username, a.actor_role, a.action, "
+        "a.target_type, a.target_id, a.outcome, a.ip, a.details_json "
+        "FROM audit_events a LEFT JOIN users u ON u.id = a.actor_id "
+        "WHERE (? IS NULL OR a.action = ?) AND (? IS NULL OR a.actor_id = ?) "
+        "AND (? IS NULL OR a.actor_id = ? OR u.username = ?) "
+        "AND (? IS NULL OR a.outcome = ?) AND (? IS NULL OR a.id < ?) "
+        "ORDER BY a.id DESC LIMIT ?",
+        (action, action, actor_id, actor_id, actor, actor, actor, outcome, outcome, before_id, before_id, limit),
     ).fetchall()
     events = []
     for row in rows:
