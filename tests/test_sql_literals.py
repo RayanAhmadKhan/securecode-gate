@@ -21,10 +21,13 @@ from backend.app.db.connection import connect, init_db
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend" / "app"
 EXECUTE = {"execute", "executemany", "executescript"}
-# Reviewed exceptions: (file, call or variable, why it is still fixed text)
-ALLOWED = {
-    ("db/connection.py", "executescript"): "runs the committed schema.sql file",
+# Reviewed exceptions, each tied to one file and matched exactly (variable name, or the full
+# argument expression as ast.unparse prints it), with why it is still fixed text.
+ALLOWED_NAMES = {
     ("db/connection.py", "statement"): "loops over _SCAN_COLUMN_MIGRATIONS, a tuple of literal ALTER statements",
+}
+ALLOWED_EXPRESSIONS = {
+    ("db/connection.py", "SCHEMA_PATH.read_text(encoding='utf-8')"): "runs the committed schema.sql file",
 }
 
 
@@ -49,9 +52,9 @@ def _violations(path: Path, base: Path = BACKEND) -> list[str]:
         sql = node.args[0]
         if isinstance(sql, ast.Constant) and isinstance(sql.value, str):
             continue
-        if isinstance(sql, ast.Name) and (sql.id in constants or (rel, sql.id) in ALLOWED):
+        if isinstance(sql, ast.Name) and (sql.id in constants or (rel, sql.id) in ALLOWED_NAMES):
             continue
-        if (rel, node.func.attr) in ALLOWED and not isinstance(sql, ast.JoinedStr | ast.BinOp):
+        if (rel, ast.unparse(sql)) in ALLOWED_EXPRESSIONS:
             continue
         found.append(f"{rel}:{node.lineno}: {ast.unparse(sql)[:80]}")
     return found
@@ -77,6 +80,37 @@ def test_backend_sql_is_never_built_at_runtime() -> None:
 def test_the_checker_catches_built_sql(tmp_path, source) -> None:
     (tmp_path / "repo.py").write_text(source + "\n", encoding="utf-8")
     assert _violations(tmp_path / "repo.py", base=tmp_path) != []
+
+
+def fake_module(tmp_path: Path, rel: str, source: str) -> list[str]:
+    path = tmp_path / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(source + "\n", encoding="utf-8")
+    return _violations(path, base=tmp_path)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'conn.executescript("CREATE TABLE {}".format(name))',
+        'conn.executescript(f"CREATE TABLE {name}")',
+        "conn.executescript(OTHER_PATH.read_text(encoding='utf-8'))",
+        "conn.executescript(SCHEMA_PATH.read_text(encoding='utf-8') + extra)",
+        "conn.execute(script)",
+    ],
+    ids=["format", "fstring", "other_file", "schema_plus_extra", "other_variable"],
+)
+def test_connection_exceptions_cover_only_the_reviewed_calls(tmp_path, source) -> None:
+    assert fake_module(tmp_path, "db/connection.py", source) != []
+
+
+def test_the_reviewed_exceptions_hold_only_in_their_own_file(tmp_path) -> None:
+    schema = "conn.executescript(SCHEMA_PATH.read_text(encoding='utf-8'))"
+    loop = "for _, statement in MIGRATIONS:\n    conn.execute(statement)"
+    assert fake_module(tmp_path, "db/connection.py", schema) == []
+    assert fake_module(tmp_path, "db/connection.py", loop) == []
+    assert fake_module(tmp_path, "db/other.py", schema) != []
+    assert fake_module(tmp_path, "db/other.py", loop) != []
 
 
 # --- repeated column lists stay identical and complete ---------------------------------------
