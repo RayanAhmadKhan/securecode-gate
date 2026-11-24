@@ -66,7 +66,7 @@ All limits and timeouts have safe defaults and can be overridden in `.env`
 ```
 backend/app/   main.py, config.py, errors.py, api/, auth/, db/, upload/, engine/, reports/
 frontend/      plain HTML/CSS/JS served by FastAPI
-fixtures/      vulnerable/, safe/, malicious_zips/ (generated), expected/
+fixtures/      vulnerable/, safe/, limitations/, malicious_zips/ (generated), expected/
 tests/         pytest suite
 docs/          contracts, threat model, data-flow diagram, test results, guides
 scripts/       seed users, generate malicious zips, run evaluation

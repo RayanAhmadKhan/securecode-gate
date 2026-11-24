@@ -26,7 +26,7 @@ Pass/Fail values: **Pass**, **Fail**, **Partial** (some parts proven), **Pending
 |---|---|---|---|---|---|
 | T2.1 | `fixtures/safe/python/*.py` (literal_eval, parameterized SQL, list-arg subprocess, constant f-strings, safe YAML loaders, usedforsecurity=False, verify=True, env-loaded/placeholder secrets …) | Zero findings | 0 findings | `tests/test_engine_python.py::test_safe_fixtures_produce_zero_findings` | Pass |
 | T2.1b | `fixtures/safe/javascript/*.js` (JSON.parse, function callbacks to timers, textContent, static innerHTML, execFile/spawn, RegExp.exec, parameterized queries, placeholder secrets …) | Zero findings | 0 findings | `tests/test_engine_javascript.py::test_safe_fixtures_produce_zero_findings` | Pass |
-| T2.2 | Full fixture set through `scripts/run_eval.py` | Precision ≥ 0.9 per rule; recall reported; latency measured | Not run: evaluation script pending (Ikhlas) | `tests/test_t2_precision.py` (planned) | Pending |
+| T2.2 | Full fixture set through `scripts/run_eval.py`: vulnerable + safe (incl. tricky positives/negatives), then adding `fixtures/limitations/` | Precision ≥ 0.9 per rule and recall ≥ 0.9 on the core set; overall ≥ 0.9 on the full set; only documented misses; latency measured | Core: 74 TP, 0 FP, 0 FN (1.00 / 1.00 every rule). Full: 74 TP, 3 FP, 7 FN (precision 0.96, recall 0.91), all labelled limitations. Mean 2.0 ms, p95 3.8 ms per file. See `docs/evaluation.md` | `tests/test_t2_precision.py` | Pass |
 
 ## T3 — Regression
 
