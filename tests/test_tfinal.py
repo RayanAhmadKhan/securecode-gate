@@ -64,9 +64,20 @@ def audit(db: sqlite3.Connection, action: str | None = None) -> list[dict]:
     return [dict(r) | {"details": json.loads(r["details_json"])} for r in db.execute(sql, args).fetchall()]
 
 
+# Complete, fixed statements: table names can't be bound as parameters, and CLAUDE.md allows no
+# SQL built with f-strings or concatenation, so each count has its own literal query.
+COUNT_QUERIES = {
+    "users": "SELECT COUNT(*) FROM users",
+    "scans": "SELECT COUNT(*) FROM scans",
+    "findings": "SELECT COUNT(*) FROM findings",
+    "suppressions": "SELECT COUNT(*) FROM suppressions",
+    "rule_configs": "SELECT COUNT(*) FROM rule_configs",
+    "audit_events": "SELECT COUNT(*) FROM audit_events",
+}
+
+
 def count(db: sqlite3.Connection, table: str) -> int:
-    assert table in {"users", "scans", "findings", "suppressions", "rule_configs", "audit_events"}
-    return db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # noqa: S608 - table name is allow-listed
+    return db.execute(COUNT_QUERIES[table]).fetchone()[0]
 
 
 def assert_safe_error(response, status: int | tuple[int, ...], code: str) -> None:
