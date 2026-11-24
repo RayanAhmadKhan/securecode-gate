@@ -6,7 +6,8 @@ POST /api/scans flow:
   -> receive the ZIP with a streaming size cap, computing sha256
   -> validate + extract into a uuid temp dir (backend/app/upload/safe_zip.py)
   -> scan row 'queued' with the CURRENT rule config version, audit scan.submit
-  -> engine (run in a worker thread) -> findings stored -> 'completed', audit scan.completed
+  -> engine (run in a worker thread) -> findings and carried-over suppressions stored in one
+     transaction -> 'completed', audit scan.completed
 Rejected uploads are stored as 'rejected' with their error code (audit scan.submit + scan.rejected);
 engine or storage errors mark the scan 'failed' (audit scan.failed) and return a generic
 INTERNAL_ERROR. The temp dir is deleted in a `finally` block in every case.
@@ -179,9 +180,12 @@ async def submit_scan(
 
         try:
             result = await run_in_threadpool(run_scan, project.root, config)
-            stored = findings_repo.insert_many(conn, scan_id, result.findings)
-            # FR-5: a suppression follows the code (fingerprint) into every later scan.
-            carried_over = suppressions_repo.apply_to_scan(conn, scan_id)
+            # One transaction: if anything below fails, no finding of this scan is kept, so a
+            # 'failed' scan never shows partial results.
+            with conn:
+                stored = findings_repo.insert_many(conn, scan_id, result.findings)
+                # FR-5: a suppression follows the code (fingerprint) into every later scan.
+                carried_over = suppressions_repo.apply_to_scan(conn, scan_id)
         except Exception:
             logger.exception("scan %s failed", scan_id)  # details stay in the server log
             scans_repo.finish(conn, scan_id, status="failed", error_code=ErrorCode.INTERNAL_ERROR,
