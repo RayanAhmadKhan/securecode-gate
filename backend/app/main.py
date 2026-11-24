@@ -93,10 +93,18 @@ def _register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(_: Request, exc: RequestValidationError):
         # Name only the failing fields; never echo submitted values (they may be passwords).
-        fields = sorted(
-            {".".join(str(p) for p in err.get("loc", ()) if p != "body") for err in exc.errors()}
-        )
-        detail = ", ".join(f for f in fields if f) or "request body"
+        # Only names our models define are shown: an unknown key or a nested dict key (e.g. a
+        # rule id under config.rules) was chosen by the client, so it is never reflected back.
+        fields = set()
+        for err in exc.errors():
+            loc = [p for p in err.get("loc", ()) if p != "body"]
+            if err.get("type") == "extra_forbidden":
+                fields.add("unexpected field")
+            elif loc and loc[0] in ("query", "path", "header", "cookie"):
+                fields.add(".".join(str(p) for p in loc[:2]))
+            elif loc and isinstance(loc[0], str):
+                fields.add(loc[0])
+        detail = ", ".join(sorted(fields)) or "request body"
         return error_response(422, ErrorCode.VALIDATION_ERROR, f"Invalid input: {detail}.")
 
     @app.exception_handler(StarletteHTTPException)
