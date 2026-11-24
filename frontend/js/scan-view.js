@@ -103,3 +103,59 @@ export function formatDuration(ms) {
   const value = Number(ms);
   return value < 1000 ? `${value} ms` : `${(value / 1000).toFixed(1)} s`;
 }
+
+// --- suppression and export (scan page) ----------------------------------------------------------
+
+export const REASON_MIN = 10;
+export const REASON_MAX = 500;
+
+/** Mirrors the server rule (10-500 characters after trimming); the server is the real check. */
+export function validateSuppressReason(text) {
+  const length = String(text ?? "").trim().length;
+  if (length < REASON_MIN) {
+    return { ok: false, length, message: `Write at least ${REASON_MIN} characters explaining why (${length} so far).` };
+  }
+  if (length > REASON_MAX) {
+    return { ok: false, length, message: `Keep the reason to ${REASON_MAX} characters or fewer (${length} now).` };
+  }
+  return { ok: true, length, message: "" };
+}
+
+/** Analysts and admins may suppress open findings; only admins may reopen suppressed ones. */
+export function canSuppress(role, finding) {
+  return (role === "analyst" || role === "admin") && finding?.status === "open";
+}
+
+export function canUnsuppress(role, finding) {
+  return role === "admin" && finding?.status === "suppressed";
+}
+
+export function canExport(role) {
+  return role === "analyst" || role === "admin";
+}
+
+/** One line for the findings table: "by alice on <date>". */
+export function suppressionByline(suppression, formatDate = (d) => d) {
+  if (!suppression) return "Suppressed";
+  const who = suppression.created_by || "unknown user";
+  return `by ${who}${suppression.created_at ? ` on ${formatDate(suppression.created_at)}` : ""}`;
+}
+
+export function shorten(text, max = 80) {
+  const value = String(text ?? "");
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+}
+
+const SAFE_FILENAME = /^[A-Za-z0-9._-]{1,120}$/;
+
+/** File name from a Content-Disposition header, only if it is a plain safe name. */
+export function filenameFromDisposition(header, fallback) {
+  const match = /filename="?([^";]+)"?/i.exec(String(header ?? ""));
+  const name = match ? match[1].trim() : "";
+  return SAFE_FILENAME.test(name) && !name.startsWith(".") ? name : fallback;
+}
+
+export function reportPath(scanId, format) {
+  const fmt = format === "sarif" ? "sarif" : "json";
+  return `/api/scans/${encodeURIComponent(scanId)}/report?format=${fmt}`;
+}

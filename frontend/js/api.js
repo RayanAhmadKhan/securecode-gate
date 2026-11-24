@@ -44,7 +44,20 @@ export class ApiError extends Error {
     this.status = status;
     this.code = code;
     this.retryAfter = retryAfter;
+    this.serverMessage = serverMessage || "";
   }
+}
+
+/**
+ * Like friendlyMessage, but for VALIDATION_ERROR show the server's own text ("That username is
+ * already taken.", "This finding is already suppressed."). Those messages name the problem
+ * without echoing input values, so they are safe to show and more useful than the generic text.
+ */
+export function detailedMessage(error) {
+  if (error instanceof ApiError && error.code === "VALIDATION_ERROR" && error.serverMessage) {
+    return error.serverMessage;
+  }
+  return friendlyMessage(error);
 }
 
 /** User-facing text for a stable error code (e.g. a scan's stored error_code). */
@@ -156,6 +169,30 @@ export const api = {
   del: (path) => request("DELETE", path),
   upload: (path, formData) => request("POST", path, { body: formData }),
 };
+
+/**
+ * GET a file (report export). Returns {blob, disposition}; errors become ApiError like request().
+ * A fetch + Blob (instead of a plain link) lets the page show a friendly message on 403/404/422
+ * rather than navigating to a raw JSON error.
+ */
+export async function download(path) {
+  let response;
+  try {
+    response = await fetch(path, { method: "GET", credentials: "same-origin", cache: "no-store" });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR");
+  }
+  if (!response.ok) {
+    const data = await readBody(response);
+    const code = data?.error?.code || (response.status >= 500 ? "INTERNAL_ERROR" : "UNKNOWN_ERROR");
+    if (code === "AUTH_REQUIRED") {
+      csrfToken = null;
+      currentUser = null;
+    }
+    throw new ApiError(response.status, code, data?.error?.message, response.headers.get("Retry-After"));
+  }
+  return { blob: await response.blob(), disposition: response.headers.get("Content-Disposition") || "" };
+}
 
 /** The logged-in user ({id, username, role}); throws ApiError AUTH_REQUIRED if not logged in. */
 export async function me({ refresh = false } = {}) {
