@@ -1,0 +1,28 @@
+{
+  "fixture": "fixtures/limitations/javascript/limitations.js",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "JS002",
+      "rule_name": "HTML injection sink (innerHTML/outerHTML/document.write)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "limitations/javascript/limitations.js",
+      "line": 25,
+      "column": 2,
+      "end_line": 25,
+      "snippet": "el.innerHTML = renderMarkdownSafely(text); // known-fp: JS002",
+      "severity": "high",
+      "confidence": "medium",
+      "message": ".innerHTML = receives the expression `renderMarkdownSafely(text)`, which the browser parses as HTML; markup or script in that value runs in the page (cross-site scripting).",
+      "recommendation": "Build DOM nodes with document.createElement() and set text with textContent. If HTML is truly needed, sanitise it with a vetted library (e.g. DOMPurify) first.",
+      "cwe": "CWE-79",
+      "evidence": {
+        "sink": "innerHTML",
+        "arg_kind": "call_result",
+        "confidence_reason": "argument is the result of a function call"
+      },
+      "fingerprint": "0285a0554a8ea9f34edf1092f7d870b6c09da8044f2fccd02afed05e4134fccb"
+    }
+  ]
+}

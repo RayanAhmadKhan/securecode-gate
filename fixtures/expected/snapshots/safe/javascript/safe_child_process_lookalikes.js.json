@@ -1,0 +1,5 @@
+{
+  "fixture": "fixtures/safe/javascript/safe_child_process_lookalikes.js",
+  "rule_config": "default",
+  "findings": []
+}

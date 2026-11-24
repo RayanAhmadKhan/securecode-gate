@@ -1,0 +1,120 @@
+{
+  "fixture": "fixtures/vulnerable/python/py001_eval_exec.py",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "PY001",
+      "rule_name": "Use of eval/exec/compile",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py001_eval_exec.py",
+      "line": 11,
+      "column": 11,
+      "end_line": 11,
+      "snippet": "return eval(expr)  # expect: PY001",
+      "severity": "critical",
+      "confidence": "high",
+      "message": "eval() runs `expr`, which holds data from request.args as Python code; anyone who controls that value can execute arbitrary code on the server.",
+      "recommendation": "Never evaluate data as code. Use ast.literal_eval() for Python literals, json.loads() for data, or map allowed inputs to functions explicitly instead of eval/exec.",
+      "cwe": "CWE-95",
+      "evidence": {
+        "call": "eval",
+        "arg_kind": "untrusted_input",
+        "confidence_reason": "argument comes from request data, user input or command-line arguments (via variable `expr` assigned on line 10)",
+        "source": "request.args",
+        "via_variable": "expr",
+        "assigned_line": 10
+      },
+      "fingerprint": "c7510adbc521507999279764e91fda1957e5a5cec9663edd5f28ef265a7b3d91"
+    },
+    {
+      "rule_id": "PY001",
+      "rule_name": "Use of eval/exec/compile",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py001_eval_exec.py",
+      "line": 15,
+      "column": 4,
+      "end_line": 15,
+      "snippet": "exec(code)  # expect: PY001",
+      "severity": "critical",
+      "confidence": "medium",
+      "message": "exec() runs the variable `code` as Python code; anyone who controls that value can execute arbitrary code on the server.",
+      "recommendation": "Never evaluate data as code. Use ast.literal_eval() for Python literals, json.loads() for data, or map allowed inputs to functions explicitly instead of eval/exec.",
+      "cwe": "CWE-95",
+      "evidence": {
+        "call": "exec",
+        "arg_kind": "variable",
+        "confidence_reason": "argument is a variable"
+      },
+      "fingerprint": "fcf2e3c8c1b43adee61c5cb26c4b66a46b006657dcc8e2fb1bb8969dcae4d7d8"
+    },
+    {
+      "rule_id": "PY001",
+      "rule_name": "Use of eval/exec/compile",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py001_eval_exec.py",
+      "line": 19,
+      "column": 11,
+      "end_line": 19,
+      "snippet": "return compile(\"result = \" + name, \"<string>\", \"exec\")  # expect: PY001",
+      "severity": "critical",
+      "confidence": "high",
+      "message": "compile() runs a string built by concatenation as Python code; anyone who controls that value can execute arbitrary code on the server.",
+      "recommendation": "Never evaluate data as code. Use ast.literal_eval() for Python literals, json.loads() for data, or map allowed inputs to functions explicitly instead of eval/exec.",
+      "cwe": "CWE-95",
+      "evidence": {
+        "call": "compile",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation"
+      },
+      "fingerprint": "59237f68ac84769e12387ac8925f92c122c4e9f3ff6c9df3dde8d61025ad43b4"
+    },
+    {
+      "rule_id": "PY001",
+      "rule_name": "Use of eval/exec/compile",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py001_eval_exec.py",
+      "line": 23,
+      "column": 11,
+      "end_line": 23,
+      "snippet": "return eval(f\"render('{user}')\")  # expect: PY001",
+      "severity": "critical",
+      "confidence": "high",
+      "message": "eval() runs a string built with an f-string as Python code; anyone who controls that value can execute arbitrary code on the server.",
+      "recommendation": "Never evaluate data as code. Use ast.literal_eval() for Python literals, json.loads() for data, or map allowed inputs to functions explicitly instead of eval/exec.",
+      "cwe": "CWE-95",
+      "evidence": {
+        "call": "eval",
+        "arg_kind": "f-string",
+        "confidence_reason": "argument is built with an f-string"
+      },
+      "fingerprint": "a8d3b3c138f6f9f7539aee406ea2ab4742fb6e5f19576f94b15ca54a7e60fc32"
+    },
+    {
+      "rule_id": "PY001",
+      "rule_name": "Use of eval/exec/compile",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py001_eval_exec.py",
+      "line": 27,
+      "column": 4,
+      "end_line": 27,
+      "snippet": "exec(request.form[\"script\"])  # expect: PY001",
+      "severity": "critical",
+      "confidence": "high",
+      "message": "exec() runs data from request.form as Python code; anyone who controls that value can execute arbitrary code on the server.",
+      "recommendation": "Never evaluate data as code. Use ast.literal_eval() for Python literals, json.loads() for data, or map allowed inputs to functions explicitly instead of eval/exec.",
+      "cwe": "CWE-95",
+      "evidence": {
+        "call": "exec",
+        "arg_kind": "untrusted_input",
+        "confidence_reason": "argument comes from request data, user input or command-line arguments",
+        "source": "request.form"
+      },
+      "fingerprint": "9584fb851d8dee51be3c0960eecd4a65c9f5377be5ad7a1a1764bc9ab066414c"
+    }
+  ]
+}

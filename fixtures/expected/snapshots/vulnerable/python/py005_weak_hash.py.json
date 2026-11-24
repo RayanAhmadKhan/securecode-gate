@@ -1,0 +1,108 @@
+{
+  "fixture": "fixtures/vulnerable/python/py005_weak_hash.py",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "PY005",
+      "rule_name": "Weak hash algorithm",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py005_weak_hash.py",
+      "line": 10,
+      "column": 11,
+      "end_line": 10,
+      "snippet": "return hashlib.md5(password.encode()).hexdigest()  # expect: PY005",
+      "severity": "medium",
+      "confidence": "high",
+      "message": "MD5 is used on what looks like password or secret data; it is broken for security purposes (collisions are practical and it is far too fast for password hashing).",
+      "recommendation": "Use SHA-256 or better for integrity; for passwords use a slow, salted algorithm (bcrypt, scrypt, argon2, or hashlib.pbkdf2_hmac). If MD5/SHA-1 is only a non-security checksum, pass usedforsecurity=False to make that explicit.",
+      "cwe": "CWE-327",
+      "evidence": {
+        "call": "hashlib.md5",
+        "algorithm": "md5",
+        "near_sensitive_name": true,
+        "sensitive_words": [
+          "password"
+        ],
+        "confidence_reason": "used next to names suggesting secrets: password"
+      },
+      "fingerprint": "4969f726df4bc57e7ddc3a48efdf2cf028c99b624f1b0e20f643b96a066ee943"
+    },
+    {
+      "rule_id": "PY005",
+      "rule_name": "Weak hash algorithm",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py005_weak_hash.py",
+      "line": 14,
+      "column": 13,
+      "end_line": 14,
+      "snippet": "digest = hashlib.sha1(pwd.encode())  # expect: PY005",
+      "severity": "medium",
+      "confidence": "high",
+      "message": "SHA1 is used on what looks like password or secret data; it is broken for security purposes (collisions are practical and it is far too fast for password hashing).",
+      "recommendation": "Use SHA-256 or better for integrity; for passwords use a slow, salted algorithm (bcrypt, scrypt, argon2, or hashlib.pbkdf2_hmac). If MD5/SHA-1 is only a non-security checksum, pass usedforsecurity=False to make that explicit.",
+      "cwe": "CWE-327",
+      "evidence": {
+        "call": "hashlib.sha1",
+        "algorithm": "sha1",
+        "near_sensitive_name": true,
+        "sensitive_words": [
+          "pwd"
+        ],
+        "confidence_reason": "used next to names suggesting secrets: pwd"
+      },
+      "fingerprint": "4ee37a87c3d3498bc6427e90eea1fb4e6626752990321106d122c33a05e5dd6c"
+    },
+    {
+      "rule_id": "PY005",
+      "rule_name": "Weak hash algorithm",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py005_weak_hash.py",
+      "line": 19,
+      "column": 11,
+      "end_line": 19,
+      "snippet": "return hashlib.md5(data).hexdigest()  # expect: PY005",
+      "severity": "medium",
+      "confidence": "medium",
+      "message": "MD5 is used; it is broken for security purposes (collisions are practical and it is far too fast for password hashing).",
+      "recommendation": "Use SHA-256 or better for integrity; for passwords use a slow, salted algorithm (bcrypt, scrypt, argon2, or hashlib.pbkdf2_hmac). If MD5/SHA-1 is only a non-security checksum, pass usedforsecurity=False to make that explicit.",
+      "cwe": "CWE-327",
+      "evidence": {
+        "call": "hashlib.md5",
+        "algorithm": "md5",
+        "near_sensitive_name": false,
+        "sensitive_words": [],
+        "confidence_reason": "no password/secret names nearby; it may be a non-security checksum"
+      },
+      "fingerprint": "ae2476b4e28b349e07ce47d5dbd5069d7604b2735b3aa5c3e4f67c978eaf0905"
+    },
+    {
+      "rule_id": "PY005",
+      "rule_name": "Weak hash algorithm",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py005_weak_hash.py",
+      "line": 23,
+      "column": 13,
+      "end_line": 23,
+      "snippet": "hasher = hashlib.new(\"sha1\")  # expect: PY005",
+      "severity": "medium",
+      "confidence": "high",
+      "message": "SHA1 is used on what looks like password or secret data; it is broken for security purposes (collisions are practical and it is far too fast for password hashing).",
+      "recommendation": "Use SHA-256 or better for integrity; for passwords use a slow, salted algorithm (bcrypt, scrypt, argon2, or hashlib.pbkdf2_hmac). If MD5/SHA-1 is only a non-security checksum, pass usedforsecurity=False to make that explicit.",
+      "cwe": "CWE-327",
+      "evidence": {
+        "call": "hashlib.new",
+        "algorithm": "sha1",
+        "near_sensitive_name": true,
+        "sensitive_words": [
+          "token"
+        ],
+        "confidence_reason": "used next to names suggesting secrets: token"
+      },
+      "fingerprint": "fd6055b66b45eea687b6d7c4b917943106c7ac1fb19de445222f5ad8782af8b1"
+    }
+  ]
+}

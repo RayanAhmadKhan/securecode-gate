@@ -1,0 +1,5 @@
+{
+  "fixture": "fixtures/safe/python/safe_hash_lookalikes.py",
+  "rule_config": "default",
+  "findings": []
+}

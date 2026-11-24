@@ -1,0 +1,150 @@
+{
+  "fixture": "fixtures/vulnerable/python/py002_sql_injection.py",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "PY002",
+      "rule_name": "SQL built from strings",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py002_sql_injection.py",
+      "line": 10,
+      "column": 4,
+      "end_line": 10,
+      "snippet": "cur.execute(\"SELECT * FROM users WHERE name = '\" + name + \"'\")  # expect: PY002",
+      "severity": "high",
+      "confidence": "high",
+      "message": "execute() receives a string built by concatenation as the SQL query; values joined into the query text can change its meaning (SQL injection).",
+      "recommendation": "Use a parameterized query and pass values separately, e.g. cursor.execute(\"SELECT * FROM users WHERE id = ?\", (user_id,)). Never build SQL with +, %, .format or f-strings.",
+      "cwe": "CWE-89",
+      "evidence": {
+        "call": "execute",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation",
+        "sql_keywords": true
+      },
+      "fingerprint": "b10c251e209658c0c7c6049ce654241e44444b18ba1738010aee3139605d2efa"
+    },
+    {
+      "rule_id": "PY002",
+      "rule_name": "SQL built from strings",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py002_sql_injection.py",
+      "line": 15,
+      "column": 4,
+      "end_line": 15,
+      "snippet": "conn.execute(f\"SELECT * FROM orders WHERE id = {order_id}\")  # expect: PY002",
+      "severity": "high",
+      "confidence": "high",
+      "message": "execute() receives a string built with an f-string as the SQL query; values joined into the query text can change its meaning (SQL injection).",
+      "recommendation": "Use a parameterized query and pass values separately, e.g. cursor.execute(\"SELECT * FROM users WHERE id = ?\", (user_id,)). Never build SQL with +, %, .format or f-strings.",
+      "cwe": "CWE-89",
+      "evidence": {
+        "call": "execute",
+        "arg_kind": "f-string",
+        "confidence_reason": "argument is built with an f-string",
+        "sql_keywords": true
+      },
+      "fingerprint": "d3d0f738915e5c033ec37e5714269cef2a59616d8c116d665274f024330966b3"
+    },
+    {
+      "rule_id": "PY002",
+      "rule_name": "SQL built from strings",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py002_sql_injection.py",
+      "line": 20,
+      "column": 4,
+      "end_line": 20,
+      "snippet": "cursor.execute(query)  # expect: PY002",
+      "severity": "high",
+      "confidence": "high",
+      "message": "execute() receives `query`, which holds a string built with %-formatting as the SQL query; values joined into the query text can change its meaning (SQL injection).",
+      "recommendation": "Use a parameterized query and pass values separately, e.g. cursor.execute(\"SELECT * FROM users WHERE id = ?\", (user_id,)). Never build SQL with +, %, .format or f-strings.",
+      "cwe": "CWE-89",
+      "evidence": {
+        "call": "execute",
+        "arg_kind": "percent_format",
+        "confidence_reason": "argument is built with %-formatting (via variable `query` assigned on line 19)",
+        "via_variable": "query",
+        "assigned_line": 19,
+        "sql_keywords": true
+      },
+      "fingerprint": "6ebd62d534498d1374c03961353e10784fd3291ac927462e22a0263c55c7983f"
+    },
+    {
+      "rule_id": "PY002",
+      "rule_name": "SQL built from strings",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py002_sql_injection.py",
+      "line": 25,
+      "column": 4,
+      "end_line": 25,
+      "snippet": "cursor.execute(sql)  # expect: PY002",
+      "severity": "high",
+      "confidence": "high",
+      "message": "execute() receives `sql`, which holds a string built with str.format() as the SQL query; values joined into the query text can change its meaning (SQL injection).",
+      "recommendation": "Use a parameterized query and pass values separately, e.g. cursor.execute(\"SELECT * FROM users WHERE id = ?\", (user_id,)). Never build SQL with +, %, .format or f-strings.",
+      "cwe": "CWE-89",
+      "evidence": {
+        "call": "execute",
+        "arg_kind": "format",
+        "confidence_reason": "argument is built with str.format() (via variable `sql` assigned on line 24)",
+        "via_variable": "sql",
+        "assigned_line": 24,
+        "sql_keywords": true
+      },
+      "fingerprint": "9c8d358bb98d645f60d4adfb4825967d5bf2728364491dfd16515eb3badb12f1"
+    },
+    {
+      "rule_id": "PY002",
+      "rule_name": "SQL built from strings",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py002_sql_injection.py",
+      "line": 31,
+      "column": 4,
+      "end_line": 31,
+      "snippet": "cursor.execute(q)  # expect: PY002",
+      "severity": "high",
+      "confidence": "high",
+      "message": "execute() receives `q`, which holds a string built by concatenation as the SQL query; values joined into the query text can change its meaning (SQL injection).",
+      "recommendation": "Use a parameterized query and pass values separately, e.g. cursor.execute(\"SELECT * FROM users WHERE id = ?\", (user_id,)). Never build SQL with +, %, .format or f-strings.",
+      "cwe": "CWE-89",
+      "evidence": {
+        "call": "execute",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation (via variable `q` assigned on line 30)",
+        "via_variable": "q",
+        "assigned_line": 30,
+        "sql_keywords": true
+      },
+      "fingerprint": "3bb7bd20622ae4c1f8bbea931695e19d838a59c679c62f16e296bcdf29baa07e"
+    },
+    {
+      "rule_id": "PY002",
+      "rule_name": "SQL built from strings",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "vulnerable/python/py002_sql_injection.py",
+      "line": 35,
+      "column": 4,
+      "end_line": 38,
+      "snippet": "cursor.executemany(  # expect: PY002\n\"UPDATE accounts SET \" + column + \" = ? WHERE id = ?\",\nrows,\n)",
+      "severity": "high",
+      "confidence": "high",
+      "message": "executemany() receives a string built by concatenation as the SQL query; values joined into the query text can change its meaning (SQL injection).",
+      "recommendation": "Use a parameterized query and pass values separately, e.g. cursor.execute(\"SELECT * FROM users WHERE id = ?\", (user_id,)). Never build SQL with +, %, .format or f-strings.",
+      "cwe": "CWE-89",
+      "evidence": {
+        "call": "executemany",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation",
+        "sql_keywords": true
+      },
+      "fingerprint": "598b61082bcc9f6280333f5e6c5b335f15a42f939493ece72320519dc3da94ca"
+    }
+  ]
+}

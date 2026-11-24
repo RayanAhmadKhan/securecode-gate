@@ -239,7 +239,7 @@ def test_admin_creates_a_user_who_can_log_in(client, db, login_as) -> None:
         ({"username": "no spaces", "password": "a-long-unique-passphrase", "role": "viewer"}, "username"),
         ({"username": "ab", "password": "a-long-unique-passphrase", "role": "viewer"}, "username"),
         ({"username": "root", "password": "a-long-unique-passphrase", "role": "superuser"}, "role"),
-        ({"username": "extra", "password": "a-long-unique-passphrase", "role": "viewer", "is_admin": True}, "is_admin"),
+        ({"username": "extra", "password": "a-long-unique-passphrase", "role": "viewer", "is_admin": True}, "unexpected field"),
     ],
 )
 def test_invalid_new_users_are_rejected(client, db, login_as, body, fragment) -> None:
