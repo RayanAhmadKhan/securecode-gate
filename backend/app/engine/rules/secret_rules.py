@@ -76,12 +76,25 @@ def _char_classes(value: str) -> int:
     ))
 
 
+_ENV_VAR_NAME = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$")  # DJANGO_SECRET_KEY: a name, not a value
+_WORD_SEGMENTS = re.compile(r"[A-Za-z0-9]+")
+
+
+def _looks_like_words(value: str) -> bool:
+    """`/accounts/password/reset/`, `password-confirmation`, `app.session.token`: lowercase words
+    joined by separators. Real secrets contain digits, capitals or random letter runs."""
+    segments = _WORD_SEGMENTS.findall(value)
+    return len(segments) >= 2 and all(s.isalpha() and s.islower() for s in segments)
+
+
 def assess(name: str, value: str) -> dict[str, Any] | None:
     """Evidence dict if `name = value` looks like a hardcoded secret, else None."""
     strength = name_strength(name)
     if strength is None or len(value) < MIN_LENGTH:
         return None
     if _NOT_SECRET_CHARS.search(value) or _PLACEHOLDER.search(value):
+        return None
+    if _ENV_VAR_NAME.match(value) or _looks_like_words(value):
         return None
     if "://" in value and not _URL_WITH_CREDENTIALS.search(value):
         return None

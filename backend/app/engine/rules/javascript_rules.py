@@ -278,11 +278,12 @@ class JS004SqlInjection(Rule):
             if not (info.is_dynamic or info.kind == "untrusted_input"):
                 continue
             has_sql = any(SQL_KEYWORDS.search(s) for s in ctx.collect_strings(args[0]))
+            if not has_sql and not info.source:
+                # `.query()` is a very common method name in JS (search indexes, GraphQL clients,
+                # DOM helpers). Without SQL text or untrusted input there is no evidence this is SQL.
+                continue
             evidence = {"call": "query", **info.evidence(), "sql_keywords": has_sql}
             confidence = info.confidence
-            if not has_sql and not info.source:
-                confidence = "medium"
-                evidence["confidence_reason"] += "; no SQL keywords found in the string parts"
             yield RuleMatch.at_ts_node(
                 call,
                 confidence=confidence,
