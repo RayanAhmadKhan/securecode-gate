@@ -61,6 +61,12 @@ def get_by_username(conn: sqlite3.Connection, username: str) -> User | None:
     return _to_user(row)
 
 
+def username_taken(conn: sqlite3.Connection, username: str) -> bool:
+    """Case-insensitive: `Admin` and `admin` must not exist as two look-alike accounts."""
+    row = conn.execute("SELECT 1 FROM users WHERE lower(username) = lower(?)", (username,)).fetchone()
+    return row is not None
+
+
 def record_failed_login(
     conn: sqlite3.Connection, user_id: str, threshold: int, lock_until: datetime
 ) -> bool:

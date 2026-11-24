@@ -91,6 +91,32 @@ CREATE TABLE IF NOT EXISTS suppressions (
     revoked_at   TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_suppressions_fingerprint ON suppressions(fingerprint);
+-- At most one active (not revoked) suppression per fingerprint, even under concurrent requests.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_suppressions_one_active
+    ON suppressions(fingerprint) WHERE revoked_at IS NULL;
+
+-- Suppressions are a record of decisions: they are never deleted, and the only allowed change
+-- is setting revoked_by/revoked_at once. Everything else (reason, who, when) is immutable.
+CREATE TRIGGER IF NOT EXISTS suppressions_no_delete
+BEFORE DELETE ON suppressions
+BEGIN
+    SELECT RAISE(ABORT, 'suppressions are never deleted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS suppressions_only_revoke
+BEFORE UPDATE ON suppressions
+WHEN OLD.revoked_at IS NOT NULL
+    OR NEW.id IS NOT OLD.id
+    OR NEW.finding_id IS NOT OLD.finding_id
+    OR NEW.fingerprint IS NOT OLD.fingerprint
+    OR NEW.reason IS NOT OLD.reason
+    OR NEW.created_by IS NOT OLD.created_by
+    OR NEW.created_at IS NOT OLD.created_at
+    OR NEW.revoked_by IS NULL
+    OR NEW.revoked_at IS NULL
+BEGIN
+    SELECT RAISE(ABORT, 'a suppression can only be revoked, once');
+END;
 
 CREATE TABLE IF NOT EXISTS audit_events (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,

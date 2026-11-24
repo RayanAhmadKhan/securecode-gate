@@ -46,3 +46,36 @@ def get_current(conn: sqlite3.Connection) -> tuple[int, dict[str, Any]]:
             )
         row = _latest(conn)
     return int(row["version"]), json.loads(row["config_json"])
+
+
+def get_current_details(conn: sqlite3.Connection) -> dict[str, Any]:
+    """The current version with who changed it, when, and why (creating v1 if needed)."""
+    version, config = get_current(conn)
+    row = conn.execute(
+        "SELECT r.changed_at, r.change_note, u.username AS changed_by "
+        "FROM rule_configs r LEFT JOIN users u ON u.id = r.changed_by WHERE r.version = ?",
+        (version,),
+    ).fetchone()
+    return {"version": version, "config": config, **dict(row)}
+
+
+def insert_version(conn: sqlite3.Connection, config: dict[str, Any], user_id: str, change_note: str) -> int:
+    """Store `config` as a NEW version (max + 1); existing versions are never updated.
+
+    The version number is computed inside the INSERT; if two admins save at the same moment
+    one gets a primary-key conflict and simply retries with the next number.
+    """
+    for _attempt in range(5):
+        try:
+            with conn:
+                version = conn.execute("SELECT COALESCE(MAX(version), 0) + 1 FROM rule_configs").fetchone()[0]
+                stored = {**config, "version": version}
+                conn.execute(
+                    "INSERT INTO rule_configs (version, config_json, changed_by, changed_at, change_note) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (version, json.dumps(stored, sort_keys=True), user_id, to_iso(utcnow()), change_note),
+                )
+            return int(version)
+        except sqlite3.IntegrityError:
+            continue
+    raise RuntimeError("could not allocate a rule config version")
