@@ -1,0 +1,41 @@
+{
+  "fixture": "fixtures/vulnerable/javascript/tricky_positives.js",
+  "findings": [
+    {
+      "rule_id": "JS003",
+      "line": 8,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS002",
+      "line": 12,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS001",
+      "line": 16,
+      "severity": "critical",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS004",
+      "line": 20,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS004",
+      "line": 25,
+      "severity": "high",
+      "confidence": "high"
+    },
+    {
+      "rule_id": "JS001",
+      "line": 29,
+      "severity": "critical",
+      "confidence": "medium"
+    }
+  ]
+}
