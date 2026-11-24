@@ -120,3 +120,40 @@ test("NOT_IMPLEMENTED is reported, not mocked, when MOCK_MODE is off", async () 
   responses = [jsonResponse(501, { error: { code: "NOT_IMPLEMENTED", message: "x" } })];
   await assert.rejects(api.get("/api/scans"), { code: "NOT_IMPLEMENTED" });
 });
+
+// --- download() (report export) ----------------------------------------------------------------
+
+test("download returns the blob and Content-Disposition, sends the cookie, no CSRF on GET", async () => {
+  responses = [{
+    ok: true,
+    status: 200,
+    headers: new Map(Object.entries({ "Content-Type": "application/sarif+json", "Content-Disposition": 'attachment; filename="r.sarif"' })),
+    blob: async () => "BLOB",
+  }];
+  const { blob, disposition } = await lib.download("/api/scans/s1/report?format=sarif");
+  assert.equal(blob, "BLOB");
+  assert.equal(disposition, 'attachment; filename="r.sarif"');
+  assert.equal(calls[0].credentials, "same-origin");
+  assert.equal(calls[0].method, "GET");
+  assert.equal(calls[0].headers, undefined);
+});
+
+test("download turns API errors into ApiError with the stable code", async () => {
+  responses = [jsonResponse(403, { error: { code: "FORBIDDEN", message: "Forbidden." } })];
+  await assert.rejects(lib.download("/api/scans/s1/report"), (error) => {
+    assert.ok(error instanceof lib.ApiError);
+    assert.equal(error.code, "FORBIDDEN");
+    assert.equal(lib.friendlyMessage(error), "You don't have permission to do that.");
+    return true;
+  });
+  responses = ["network-down"];
+  await assert.rejects(lib.download("/api/x"), (error) => error.code === "NETWORK_ERROR");
+});
+
+test("detailedMessage shows the server's text only for validation errors", () => {
+  const validation = new lib.ApiError(422, "VALIDATION_ERROR", "That username is already taken.");
+  assert.equal(lib.detailedMessage(validation), "That username is already taken.");
+  const forbidden = new lib.ApiError(403, "FORBIDDEN", "internal detail");
+  assert.equal(lib.detailedMessage(forbidden), "You don't have permission to do that.");
+  assert.equal(lib.detailedMessage(new Error("boom")), lib.friendlyMessage(new Error("boom")));
+});

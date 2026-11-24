@@ -16,75 +16,142 @@
 
     <section class="card" aria-labelledby="rules-heading">
       <h2 id="rules-heading">Rule configuration</h2>
+      <p class="muted">Changes are saved as a new version. Earlier scans keep the version they were run with, so their results stay reproducible.</p>
       <div id="rules-message" aria-live="polite"></div>
       <p id="rules-version" class="muted"></p>
-      <div class="table-wrap">
-        <table>
-          <caption class="visually-hidden">Detection rules</caption>
-          <thead>
-            <tr>
-              <th scope="col">Rule</th>
-              <th scope="col">Enabled</th>
-              <th scope="col">Severity</th>
-            </tr>
-          </thead>
-          <tbody id="rules-rows">
-            <tr><td class="empty" colspan="3">Loading…</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="hint">Editing rules (with a change note and confirmation) is added with the admin API.</p>
+      <form id="rules-form" novalidate hidden>
+        <div class="field field-narrow">
+          <label for="min-confidence">Minimum confidence to report</label>
+          <select id="min-confidence" name="min_confidence" aria-describedby="min-confidence-hint">
+            <option value="low">Low (report everything)</option>
+            <option value="medium">Medium</option>
+            <option value="high">High (only the clearest findings)</option>
+          </select>
+          <p id="min-confidence-hint" class="hint">New scans drop findings below this confidence.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="rules-table">
+            <caption class="visually-hidden">Detection rules: enable or disable each rule and override its severity</caption>
+            <thead>
+              <tr>
+                <th scope="col">Rule</th>
+                <th scope="col">Enabled</th>
+                <th scope="col">Severity</th>
+              </tr>
+            </thead>
+            <tbody id="rules-rows">
+              <tr><td class="empty" colspan="3">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="field">
+          <label for="change-note">Change note (required)</label>
+          <textarea id="change-note" name="change_note" rows="2" maxlength="500" aria-describedby="change-note-hint change-note-error"></textarea>
+          <p id="change-note-hint" class="hint">Why are you changing the rules? 3–500 characters, stored with the version and in the audit log.</p>
+          <p id="change-note-error" class="field-error" aria-live="polite"></p>
+        </div>
+        <p id="rules-pending" class="muted" aria-live="polite">No unsaved changes.</p>
+        <div class="button-row">
+          <button id="rules-save" class="btn btn-primary" type="submit" disabled>Review and save…</button>
+          <button id="rules-discard" class="btn btn-secondary" type="button" disabled>Discard changes</button>
+        </div>
+      </form>
     </section>
 
     <section class="card" aria-labelledby="audit-heading">
       <h2 id="audit-heading">Audit log</h2>
+      <form id="audit-filters" class="filters" aria-label="Filter audit events" novalidate>
+        <div class="field">
+          <label for="audit-action">Action</label>
+          <select id="audit-action" name="action">
+            <option value="">All actions</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="audit-actor">Actor (username or id)</label>
+          <input id="audit-actor" name="actor" type="text" maxlength="64" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="audit-outcome">Outcome</label>
+          <select id="audit-outcome" name="outcome">
+            <option value="">All</option>
+            <option value="success">Success</option>
+            <option value="denied">Denied</option>
+            <option value="error">Error</option>
+          </select>
+        </div>
+        <div class="field field-narrow">
+          <label for="audit-limit">Show</label>
+          <select id="audit-limit" name="limit">
+            <option value="25">25</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+            <option value="200">200</option>
+          </select>
+        </div>
+        <button class="btn btn-secondary" type="submit">Apply filters</button>
+        <button class="btn btn-secondary" type="reset">Clear</button>
+      </form>
       <div id="audit-message" aria-live="polite"></div>
+      <p id="audit-count" class="muted" aria-live="polite"></p>
       <div class="table-wrap">
-        <table>
+        <table class="audit-table">
           <caption class="visually-hidden">Audit events, newest first</caption>
           <thead>
             <tr>
               <th scope="col">Time</th>
               <th scope="col">Action</th>
               <th scope="col">Outcome</th>
-              <th scope="col">Actor role</th>
+              <th scope="col">Actor</th>
               <th scope="col">Target</th>
               <th scope="col">IP</th>
+              <th scope="col">Details</th>
             </tr>
           </thead>
           <tbody id="audit-rows">
-            <tr><td class="empty" colspan="6">Loading…</td></tr>
+            <tr><td class="empty" colspan="7">Loading…</td></tr>
           </tbody>
         </table>
       </div>
+      <p class="button-row"><button id="audit-more" class="btn btn-secondary" type="button" hidden>Load older events</button></p>
     </section>
 
     <section class="card" aria-labelledby="users-heading">
       <h2 id="users-heading">Create user</h2>
+      <div id="user-message" aria-live="polite"></div>
       <form id="user-form" novalidate>
-        <fieldset disabled>
-          <legend class="visually-hidden">New user</legend>
-          <div class="field">
-            <label for="new-username">Username</label>
-            <input id="new-username" name="username" type="text" autocomplete="off" maxlength="32">
-          </div>
-          <div class="field">
-            <label for="new-password">Password</label>
-            <input id="new-password" name="password" type="password" autocomplete="new-password" maxlength="72">
-            <p class="hint">At least 12 characters.</p>
-          </div>
-          <div class="field">
-            <label for="new-role">Role</label>
-            <select id="new-role" name="role">
-              <option value="viewer">Viewer</option>
-              <option value="analyst">Analyst</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
-          <button class="btn btn-primary" type="submit">Create user</button>
-        </fieldset>
+        <div class="field">
+          <label for="new-username">Username</label>
+          <input id="new-username" name="username" type="text" autocomplete="off" maxlength="32" spellcheck="false"
+                 aria-describedby="new-username-hint new-username-error">
+          <p id="new-username-hint" class="hint">3–32 letters, digits, dots, dashes or underscores.</p>
+          <p id="new-username-error" class="field-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="new-password">Password</label>
+          <input id="new-password" name="password" type="password" autocomplete="new-password" maxlength="72"
+                 aria-describedby="new-password-hint new-password-error">
+          <p id="new-password-hint" class="hint">At least 12 characters. Give it to the user over a separate channel.</p>
+          <p id="new-password-error" class="field-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="new-password-confirm">Repeat password</label>
+          <input id="new-password-confirm" name="confirmPassword" type="password" autocomplete="new-password" maxlength="72"
+                 aria-describedby="new-password-confirm-error">
+          <p id="new-password-confirm-error" class="field-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="new-role">Role</label>
+          <select id="new-role" name="role" aria-describedby="new-role-hint new-role-error">
+            <option value="viewer">Viewer: read-only</option>
+            <option value="analyst">Analyst: upload, suppress, export</option>
+            <option value="admin">Admin: everything, including this page</option>
+          </select>
+          <p id="new-role-hint" class="hint">Give the lowest role that is enough.</p>
+          <p id="new-role-error" class="field-error" aria-live="polite"></p>
+        </div>
+        <button id="user-submit" class="btn btn-primary" type="submit">Create user</button>
       </form>
-      <p class="hint">User creation is enabled once the admin API is available.</p>
     </section>
   </main>
 </body>

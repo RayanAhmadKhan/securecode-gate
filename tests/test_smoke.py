@@ -17,11 +17,10 @@ IMPLEMENTED_ROUTES = [
     ("put", "/api/admin/rules"),
     ("get", "/api/admin/audit"),
     ("post", "/api/admin/users"),
-]
-
-STUB_ROUTES = [
     ("get", "/api/scans/some-id/report"),
 ]
+
+STUB_ROUTES: list[tuple[str, str]] = []  # every contract route is implemented
 
 
 def test_app_starts_and_me_requires_auth(client: TestClient) -> None:
@@ -39,12 +38,15 @@ def test_stub_routes_require_login(client: TestClient, method: str, path: str) -
     assert response.json()["error"]["code"] == "AUTH_REQUIRED"
 
 
-@pytest.mark.parametrize(("method", "path"), STUB_ROUTES)
+@pytest.mark.parametrize(("method", "path"), IMPLEMENTED_ROUTES + STUB_ROUTES)
 def test_every_api_route_is_registered(client: TestClient, login_as, method: str, path: str) -> None:
-    login_as("admin")  # admin passes every role check, so the stub itself answers
+    login_as("admin")  # admin passes every role check, so the endpoint itself answers
     response = client.request(method, path)
-    assert response.status_code == 501
-    assert response.json()["error"]["code"] == "NOT_IMPLEMENTED"
+    assert response.status_code != 405, "route not registered for this method"
+    if (method, path) in STUB_ROUTES:
+        assert response.json()["error"]["code"] == "NOT_IMPLEMENTED"
+    else:
+        assert response.status_code != 501
 
 
 @pytest.mark.parametrize("path", ["/api/auth/me", "/", "/api/does-not-exist"])

@@ -1,23 +1,38 @@
-// Scan detail: summary cards, scan information, files not analysed, and a findings table with
-// filters and expandable details. Snippets, file names and messages come from uploaded code, so
+// Scan detail: summary cards, scan information, files not analysed, a findings table with
+// filters and expandable details, the suppress / reopen workflow and report export.
+// Snippets, file names, messages and suppression reasons come from users or uploaded code, so
 // they are ALWAYS set with textContent (via el()), never parsed as HTML.
+// Buttons are shown by role for convenience only; the server enforces every permission.
 
-import { api, friendlyMessage } from "./api.js";
+import { api, download, friendlyMessage } from "./api.js";
+import { checkboxField, confirmDialog, textAreaField } from "./dialog.js";
 import { badge, clearMessage, el, formatBytes, formatDate, replace, showMessage } from "./dom.js";
 import { initPage } from "./nav.js";
 import {
+  canExport,
+  canSuppress,
+  canUnsuppress,
   evidenceRows,
+  filenameFromDisposition,
   findingLocation,
   findingsQuery,
   formatDuration,
+  REASON_MAX,
+  reportPath,
   ruleOptions,
   scanNotice,
   SEVERITY_ORDER,
+  shorten,
   skipReason,
+  suppressionByline,
+  validateSuppressReason,
 } from "./scan-view.js";
 
 const ID_PATTERN = /^[A-Za-z0-9-]{1,64}$/;
 const COLUMNS = 6;
+
+// Page state shared by the handlers below.
+const page = { scan: null, user: null, filters: {}, elements: null };
 
 function capitalise(text) {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -66,10 +81,112 @@ function noticeBox(notice) {
   );
 }
 
+// --- suppress / reopen -----------------------------------------------------------------------------
+
+function findingLabel(finding) {
+  return `${finding.rule_id} at ${findingLocation(finding)}`;
+}
+
+async function openSuppressDialog(finding, opener) {
+  const reason = textAreaField({
+    id: "suppress-reason",
+    label: "Reason (required)",
+    hint: "Explain why this is safe or an accepted risk, e.g. \"test-only code, never deployed\". 10–500 characters.",
+    max: REASON_MAX,
+  });
+  const confirmBox = checkboxField({
+    id: "suppress-confirm",
+    label: "I confirm this finding is a false positive or an accepted risk. The suppression also applies to the same code in later scans and is recorded in the audit log.",
+  });
+  const reasonError = el("p", { id: "suppress-reason-error", class: "field-error", "aria-live": "polite" });
+  reason.input.setAttribute("aria-describedby", `${reason.input.getAttribute("aria-describedby")} suppress-reason-error`);
+  reason.input.addEventListener("blur", () => {
+    const check = validateSuppressReason(reason.input.value);
+    const show = Boolean(reason.input.value) && !check.ok;
+    reasonError.textContent = show ? check.message : "";
+    reason.input.setAttribute("aria-invalid", String(show));
+  });
+
+  const result = await confirmDialog({
+    title: "Suppress finding",
+    body: [
+      el("p", {}, "You are suppressing ", el("strong", { class: "mono" }, findingLabel(finding)), "."),
+      el("pre", { class: "snippet" }, el("code", {}, finding.snippet)),
+      reason.field,
+      reasonError,
+      confirmBox.field,
+    ],
+    confirmLabel: "Suppress finding",
+    returnFocus: opener,
+    isValid: () => validateSuppressReason(reason.input.value).ok && confirmBox.input.checked,
+    onConfirm: () =>
+      api.post(`/api/findings/${encodeURIComponent(finding.id)}/suppress`, {
+        reason: reason.input.value.trim(),
+        confirm: true,
+      }),
+  });
+  if (result) {
+    await refresh(`Suppressed ${findingLabel(finding)}.`);
+  }
+}
+
+async function openUnsuppressDialog(finding, opener) {
+  const confirmBox = checkboxField({
+    id: "unsuppress-confirm",
+    label: "Reopen this finding here and in every scan with the same code. The suppression stays in the history.",
+  });
+  const s = finding.suppression || {};
+  const result = await confirmDialog({
+    title: "Reopen suppressed finding",
+    body: [
+      el("p", {}, "Reopen ", el("strong", { class: "mono" }, findingLabel(finding)), "?"),
+      el("dl", { class: "meta" },
+        el("dt", {}, "Suppressed by"), el("dd", {}, s.created_by || "—"),
+        el("dt", {}, "When"), el("dd", {}, formatDate(s.created_at) || "—"),
+        el("dt", {}, "Reason"), el("dd", {}, s.reason || "—")),
+      confirmBox.field,
+    ],
+    confirmLabel: "Reopen finding",
+    returnFocus: opener,
+    danger: true,
+    isValid: () => confirmBox.input.checked,
+    onConfirm: () => api.post(`/api/findings/${encodeURIComponent(finding.id)}/unsuppress`, { confirm: true }),
+  });
+  if (result) {
+    await refresh(`Reopened ${findingLabel(finding)}.`);
+  }
+}
+
+function findingActions(finding) {
+  const role = page.user?.role;
+  if (canSuppress(role, finding)) {
+    return el("p", { class: "button-row" },
+      el("button", { type: "button", class: "btn btn-secondary btn-small", onclick: (event) => openSuppressDialog(finding, event.currentTarget) },
+        "Suppress…"));
+  }
+  if (canUnsuppress(role, finding)) {
+    return el("p", { class: "button-row" },
+      el("button", { type: "button", class: "btn btn-secondary btn-small", onclick: (event) => openUnsuppressDialog(finding, event.currentTarget) },
+        "Reopen…"));
+  }
+  return null;
+}
+
+// --- findings table ---------------------------------------------------------------------------------
+
 function detailPanel(finding, scan) {
   return el(
     "div",
     { class: "finding-detail" },
+    finding.suppression
+      ? el(
+          "div",
+          { class: "alert alert-info" },
+          el("strong", {}, `Suppressed ${suppressionByline(finding.suppression, formatDate)}. `),
+          "Reason: ",
+          finding.suppression.reason,
+        )
+      : null,
     el("pre", { class: "snippet" }, el("code", {}, finding.snippet)),
     el("p", {}, el("strong", {}, "Why: "), finding.message),
     el("p", {}, el("strong", {}, "How to fix: "), finding.recommendation),
@@ -91,14 +208,7 @@ function detailPanel(finding, scan) {
     ),
     el("h3", {}, "Evidence"),
     evidenceTable(finding.evidence),
-    finding.suppression
-      ? el(
-          "p",
-          { class: "muted" },
-          `Suppressed by ${finding.suppression.created_by} on ${formatDate(finding.suppression.created_at)}: `,
-          finding.suppression.reason,
-        )
-      : null,
+    findingActions(finding),
   );
 }
 
@@ -112,6 +222,20 @@ function evidenceTable(evidence) {
     { class: "evidence-table" },
     el("caption", { class: "visually-hidden" }, "Evidence used for scoring"),
     el("tbody", {}, rows.map(([key, value]) => el("tr", {}, el("th", { scope: "row" }, key), el("td", { class: "mono" }, value)))),
+  );
+}
+
+function statusCell(finding) {
+  if (finding.status !== "suppressed") {
+    return el("td", {}, "open");
+  }
+  const s = finding.suppression;
+  return el(
+    "td",
+    {},
+    badge("suppressed", "neutral"),
+    el("span", { class: "subtle" }, suppressionByline(s, formatDate)),
+    s?.reason ? el("span", { class: "subtle", title: s.reason }, `“${shorten(s.reason, 60)}”`) : null,
   );
 }
 
@@ -141,16 +265,16 @@ function findingRows(finding, scan, index) {
     el("td", {}, el("strong", {}, finding.rule_id), el("span", { class: "subtle" }, finding.rule_name)),
     el("td", { class: "mono" }, findingLocation(finding)),
     el("td", {}, finding.confidence),
-    el("td", {}, finding.status === "suppressed" ? badge("suppressed", "neutral") : "open"),
+    statusCell(finding),
     el("td", {}, toggle),
   );
   return [summaryRow, detailRow];
 }
 
-async function loadFindings(scan, filters, elements) {
-  const { rows, count, message } = elements;
+async function loadFindings() {
+  const { scan, filters } = page;
+  const { rows, count, message } = page.elements;
   replace(rows, el("tr", {}, el("td", { class: "empty", colspan: String(COLUMNS) }, "Loading findings…")));
-  clearMessage(message);
   count.textContent = "";
   try {
     const data = await api.get(`/api/scans/${encodeURIComponent(scan.id)}/findings${findingsQuery(filters)}`);
@@ -171,6 +295,54 @@ async function loadFindings(scan, filters, elements) {
     return [];
   }
 }
+
+/** After a suppress/reopen: reload the summary and the findings (keeping filters), then announce it. */
+async function refresh(successText) {
+  const message = page.elements.message;
+  clearMessage(message);
+  try {
+    page.scan = await api.get(`/api/scans/${encodeURIComponent(page.scan.id)}`);
+    replace(document.getElementById("summary"), statCards(page.scan.summary));
+  } catch {
+    // the findings reload below shows any error
+  }
+  await loadFindings();
+  if (successText && !message.childElementCount) {
+    showMessage(message, "success", successText);
+  }
+}
+
+// --- export -------------------------------------------------------------------------------------------
+
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = el("a", { download: filename, class: "visually-hidden" }, "download");
+  link.href = url; // a blob: URL we created ourselves (el() only allows relative/http(s) links)
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+async function exportReport(button) {
+  const format = button.dataset.format === "sarif" ? "sarif" : "json";
+  const message = document.getElementById("export-message");
+  clearMessage(message);
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  try {
+    const { blob, disposition } = await download(reportPath(page.scan.id, format));
+    saveBlob(blob, filenameFromDisposition(disposition, `securecode-gate-report.${format}`));
+    showMessage(message, "success", `${format.toUpperCase()} report downloaded.`);
+  } catch (error) {
+    showMessage(message, "error", friendlyMessage(error), error.code);
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  }
+}
+
+// --- page -----------------------------------------------------------------------------------------------
 
 function fillRuleFilter(select, findings) {
   for (const ruleId of ruleOptions(findings)) {
@@ -193,6 +365,7 @@ async function main() {
   if (!user) {
     return;
   }
+  page.user = user;
   const scanId = new URLSearchParams(window.location.search).get("id") || "";
   const message = document.getElementById("scan-message");
   if (!ID_PATTERN.test(scanId)) {
@@ -207,6 +380,7 @@ async function main() {
     showMessage(message, "error", friendlyMessage(error), error.code);
     return;
   }
+  page.scan = scan;
 
   document.getElementById("scan-title").textContent = `Scan: ${scan.original_filename}`;
   document.title = `${scan.original_filename} · SecureCode Gate`;
@@ -219,20 +393,22 @@ async function main() {
     replace(message, noticeBox(notice));
   }
   if (scan.status !== "completed") {
-    return; // rejected/failed/queued scans have no findings to show
+    return; // rejected/failed/queued scans have no findings and no report
   }
 
   replace(document.getElementById("summary"), statCards(scan.summary));
   document.getElementById("summary-section").hidden = false;
   showSkipped(scan);
-  if (user.role !== "viewer") {
+  if (canExport(user.role)) {
     document.getElementById("export-actions").hidden = false;
+    for (const button of document.querySelectorAll("#export-actions button")) {
+      button.addEventListener("click", () => exportReport(button));
+    }
   }
 
-  const section = document.getElementById("findings-section");
-  section.hidden = false;
+  document.getElementById("findings-section").hidden = false;
   const form = document.getElementById("finding-filters");
-  const elements = {
+  page.elements = {
     rows: document.getElementById("finding-rows"),
     count: document.getElementById("findings-count"),
     message: document.getElementById("findings-message"),
@@ -246,13 +422,17 @@ async function main() {
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    loadFindings(scan, current(), elements);
+    page.filters = current();
+    clearMessage(page.elements.message);
+    loadFindings();
   });
   form.addEventListener("reset", () => {
-    setTimeout(() => loadFindings(scan, {}, elements), 0); // fields are cleared after this handler
+    page.filters = {};
+    clearMessage(page.elements.message);
+    setTimeout(loadFindings, 0); // fields are cleared after this handler
   });
 
-  const all = await loadFindings(scan, {}, elements);
+  const all = await loadFindings();
   fillRuleFilter(form.elements.rule_id, all);
 }
 

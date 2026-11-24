@@ -60,3 +60,49 @@ test("totals, locations, durations and skip reasons", () => {
   assert.equal(view.skipReason("rule_error:JS002"), "rule JS002 failed on this file");
   assert.equal(view.skipReason("something_new"), "was not analysed");
 });
+
+// --- suppression and export helpers -------------------------------------------------------------
+
+test("suppress reason must be 10-500 characters after trimming", () => {
+  assert.equal(view.validateSuppressReason("").ok, false);
+  assert.equal(view.validateSuppressReason("   short   ").ok, false);
+  assert.match(view.validateSuppressReason("too short").message, /at least 10/);
+  assert.equal(view.validateSuppressReason("  ten chars!  ").ok, true);
+  assert.equal(view.validateSuppressReason("x".repeat(500)).ok, true);
+  assert.match(view.validateSuppressReason("x".repeat(501)).message, /500 characters or fewer/);
+});
+
+test("suppress / reopen / export buttons follow the roles", () => {
+  const open = { status: "open" };
+  const suppressed = { status: "suppressed" };
+  assert.equal(view.canSuppress("analyst", open), true);
+  assert.equal(view.canSuppress("admin", open), true);
+  assert.equal(view.canSuppress("viewer", open), false);
+  assert.equal(view.canSuppress("analyst", suppressed), false);
+  assert.equal(view.canUnsuppress("admin", suppressed), true);
+  assert.equal(view.canUnsuppress("analyst", suppressed), false);
+  assert.equal(view.canUnsuppress("admin", open), false);
+  assert.deepEqual(["viewer", "analyst", "admin"].map(view.canExport), [false, true, true]);
+});
+
+test("suppression byline says who and when", () => {
+  assert.equal(view.suppressionByline({ created_by: "alice", created_at: "2026-11-24" }, (d) => `on-${d}`), "by alice on on-2026-11-24");
+  assert.equal(view.suppressionByline({ created_by: null }), "by unknown user");
+  assert.equal(view.suppressionByline(null), "Suppressed");
+  assert.equal(view.shorten("abcdef", 4), "abc…");
+  assert.equal(view.shorten("abc", 4), "abc");
+});
+
+test("download file name only comes from a safe Content-Disposition value", () => {
+  const ok = 'attachment; filename="securecode-gate-0b6c.sarif"';
+  assert.equal(view.filenameFromDisposition(ok, "fallback.json"), "securecode-gate-0b6c.sarif");
+  for (const bad of ['attachment; filename="../../evil.exe"', 'attachment; filename=".bashrc"',
+    'attachment; filename="a b.json"', "", null, 'attachment; filename="x\\y.json"']) {
+    assert.equal(view.filenameFromDisposition(bad, "fallback.json"), "fallback.json", String(bad));
+  }
+});
+
+test("reportPath encodes the id and only allows json or sarif", () => {
+  assert.equal(view.reportPath("abc-1", "sarif"), "/api/scans/abc-1/report?format=sarif");
+  assert.equal(view.reportPath("a/b", "xml"), "/api/scans/a%2Fb/report?format=json");
+});

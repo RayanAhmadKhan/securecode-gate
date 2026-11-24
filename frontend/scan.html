@@ -15,15 +15,14 @@
     <p><a href="dashboard.html">← Back to scan history</a></p>
     <div class="page-heading">
       <h1 id="scan-title">Scan details</h1>
-      <div id="export-actions" hidden>
-        <button class="btn btn-secondary btn-small" type="button" disabled
-                title="Report export is added with the reports feature">Export JSON</button>
-        <button class="btn btn-secondary btn-small" type="button" disabled
-                title="Report export is added with the reports feature">Export SARIF</button>
+      <div id="export-actions" class="button-row" hidden>
+        <button id="export-json" class="btn btn-secondary btn-small" type="button" data-format="json">Export JSON</button>
+        <button id="export-sarif" class="btn btn-secondary btn-small" type="button" data-format="sarif">Export SARIF</button>
       </div>
     </div>
 
     <div id="scan-message" aria-live="polite"></div>
+    <div id="export-message" aria-live="polite"></div>
 
     <section id="summary-section" aria-labelledby="summary-heading" hidden>
       <h2 id="summary-heading" class="visually-hidden">Summary</h2>

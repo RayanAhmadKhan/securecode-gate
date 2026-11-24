@@ -304,7 +304,7 @@ def test_role_matrix(client, login_as, role, method, path, allowed) -> None:
     login_as(role)
     status = client.request(method, path).status_code
     if allowed:
-        # Past auth/CSRF/role: a stub answers 501, a built endpoint rejects the empty body (422).
-        assert status in (422, 501)
+        # Past auth/CSRF/role: a built endpoint rejects the empty body (422) or the bogus id (404).
+        assert status in (404, 422, 501)
     else:
         assert status == 403
