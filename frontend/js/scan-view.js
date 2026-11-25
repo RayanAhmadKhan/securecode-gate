@@ -87,6 +87,9 @@ const SKIP_REASONS = {
   unparseable: "is too complex to parse",
   unreadable: "could not be read",
   symlink: "is a symbolic link",
+  too_large: "is larger than 1 MB, so it was not analysed",
+  // Findings of a timed-out file are dropped, so say so: the analyst should review it by hand.
+  timeout: "took too long to analyse (over 10 s), so its findings are not shown",
 };
 
 /** Human explanation for a skipped file's reason code. */
