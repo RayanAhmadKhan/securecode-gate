@@ -45,6 +45,7 @@ class Settings:
 
     login_rate_limit_per_minute: int = 5
     scan_rate_limit_per_minute: int = 10
+    export_rate_limit_per_minute: int = 30
 
     def cookie_secure_for_host(self, host: str | None) -> bool:
         """Whether to set the Secure flag: always, never, or (auto) unless on localhost."""
@@ -105,5 +106,8 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         ),
         scan_rate_limit_per_minute=_positive_int(
             env, "SCG_SCAN_RATE_LIMIT_PER_MINUTE", d.scan_rate_limit_per_minute
+        ),
+        export_rate_limit_per_minute=_positive_int(
+            env, "SCG_EXPORT_RATE_LIMIT_PER_MINUTE", d.export_rate_limit_per_minute
         ),
     )

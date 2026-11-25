@@ -306,7 +306,7 @@ Example (as returned by `GET /api/admin/audit`):
 | GET | /scans/{id}/findings?severity=&confidence=&rule_id=&status= | all roles |
 | POST | /findings/{id}/suppress | analyst, admin |
 | POST | /findings/{id}/unsuppress | admin |
-| GET | /scans/{id}/report?format=json\|sarif | analyst, admin |
+| GET | /scans/{id}/report?format=json\|sarif | analyst, admin (rate limited: 30/min per user) |
 | GET / PUT | /admin/rules | admin |
 | GET | /admin/audit?action=&actor=&limit= | admin |
 | POST | /admin/users | admin |
@@ -453,6 +453,9 @@ Audit `finding.unsuppress` with the original reason and who suppressed it. Not s
 
 ### GET /api/scans/{id}/report?format=json|sarif
 Analyst/admin only. Returns a file download (`Content-Disposition: attachment`). Audit `report.export`.
+Rate limited per user (`SCG_EXPORT_RATE_LIMIT_PER_MINUTE`, default 30): building a report reads every
+finding of the scan, so one account cannot hammer it. Exceeding it returns `429 RATE_LIMITED` with
+`Retry-After` and is audited as `ratelimit.hit`.
 
 JSON report:
 ```json
