@@ -18,8 +18,16 @@ import ast
 import re
 import threading
 
+from backend.app.engine import budget
 from backend.app.engine.scoring import DYNAMIC_KINDS, ArgInfo
 from backend.app.engine.snippets import redact_secrets
+
+def walk(node: ast.AST):
+    """ast.walk that honours the per-file time budget (budget.py)."""
+    for sub in ast.walk(node):
+        budget.check()
+        yield sub
+
 
 SCOPE_NODES = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 MAX_TRACE_DEPTH = 3
@@ -54,6 +62,7 @@ class PythonContext:
         stack: list[tuple[ast.AST, int]] = [(tree, id(tree))]
         while stack:  # iterative walk: deep nesting cannot overflow the Python stack here
             node, scope = stack.pop()
+            budget.check()
             for child in ast.iter_child_nodes(node):
                 self._parents[id(child)] = node
                 child_scope = id(child) if isinstance(child, SCOPE_NODES) else scope
@@ -155,6 +164,7 @@ class PythonContext:
             stack: list[ast.AST] = [node]
             while stack:
                 current = stack.pop()
+                budget.check()
                 if isinstance(current, ast.BinOp):
                     operators.add(type(current.op))
                     stack.extend((current.right, current.left))
@@ -196,7 +206,7 @@ class PythonContext:
 
     def untrusted_source(self, node: ast.AST, scope: int, line: int, depth: int = 0) -> str | None:
         """Name of an untrusted input feeding `node` (request.*, input(), sys.argv), else None."""
-        for sub in ast.walk(node):
+        for sub in walk(node):
             if isinstance(sub, (ast.Attribute, ast.Name)):
                 # `request` as written in the code (Flask/Django/FastAPI request objects), so
                 # `from flask import request` still reads as request.args, not flask.request.args.
@@ -219,7 +229,7 @@ class PythonContext:
         """Words naming what a call works on: identifiers and keywords in its arguments, the
         variables its result is assigned to, and the enclosing function's name and parameters."""
         words: set[str] = set()
-        for sub in ast.walk(call):
+        for sub in walk(call):
             if isinstance(sub, ast.Name):
                 words |= name_words(sub.id)
             elif isinstance(sub, ast.Attribute):
@@ -232,7 +242,7 @@ class PythonContext:
             if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                 for target in targets:
-                    for sub in ast.walk(target):
+                    for sub in walk(target):
                         if isinstance(sub, ast.Name):
                             words |= name_words(sub.id)
                         elif isinstance(sub, ast.Attribute):
@@ -247,7 +257,7 @@ class PythonContext:
     def collect_strings(self, node: ast.AST, scope: int, line: int, depth: int = 0) -> list[str]:
         """All string literals that make up `node`, following traced variables."""
         strings: list[str] = []
-        for sub in ast.walk(node):
+        for sub in walk(node):
             if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
                 strings.append(sub.value)
             elif isinstance(sub, ast.Name) and depth < MAX_TRACE_DEPTH:

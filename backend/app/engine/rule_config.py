@@ -9,7 +9,10 @@ Security decisions:
 - `enabled` must be a real boolean (no "yes"/1), and severities/confidences come from fixed sets.
 - Unknown rule ids are rejected when an admin saves a config. The engine itself tolerates them,
   so an old stored config still works after a rule is removed.
-- Error messages name the failing fields only; submitted values are never echoed.
+- Error messages name the failing fields only and say what is allowed, in plain words. Submitted
+  values are never echoed, and neither are keys the client invented (an unknown rule id or a
+  misspelt field shows up as "unknown rule" / "unexpected field"), so nothing the client chose is
+  reflected back (issue #18).
 """
 from __future__ import annotations
 
@@ -63,11 +66,45 @@ def default_config() -> dict[str, Any]:
     }
 
 
+_FIELD_NAMES = frozenset({"version", "min_confidence", "rules", "enabled", "severity"})
+_PROBLEMS = {
+    "literal_error": "must be one of {expected}",
+    "bool_type": "must be true or false",
+    "int_type": "must be a whole number",
+    "int_parsing": "must be a whole number",
+    "int_from_float": "must be a whole number",
+    "greater_than_equal": "must be at least 1",
+    "dict_type": "must be an object",
+    "model_type": "must be an object",
+    "too_long": "has too many entries",
+    "extra_forbidden": "unexpected field",
+}
+
+
+def _location(loc: tuple[Any, ...], known_rules: frozenset[str]) -> str:
+    """Field path built only from names we define; client-chosen keys are replaced."""
+    parts = []
+    for index, part in enumerate(loc):
+        if index == 1 and loc[0] == "rules":
+            parts.append(part if part in known_rules else "(unknown rule)")
+        elif isinstance(part, str) and part in _FIELD_NAMES:
+            parts.append(part)
+        else:
+            parts.append("(field)")
+    return ".".join(parts) or "config"
+
+
 def _describe(error: ValidationError) -> str:
+    known_rules = frozenset(rule.id for rule in all_rules())
     problems = []
     for item in error.errors():
-        location = ".".join(str(part) for part in item.get("loc", ())) or "config"
-        problems.append(f"{location}: {item.get('type', 'invalid')}")
+        kind = item.get("type", "")
+        loc = tuple(item.get("loc", ()))
+        if kind == "extra_forbidden":
+            loc = loc[:-1]  # the last part is the client's unexpected key
+        template = _PROBLEMS.get(kind, "is not valid")
+        expected = str((item.get("ctx") or {}).get("expected", "")).replace("'", "")
+        problems.append(f"{_location(loc, known_rules)}: {template.format(expected=expected)}")
     return "invalid rule config: " + "; ".join(sorted(set(problems)))
 
 
@@ -90,5 +127,7 @@ def load_rule_config(data: Any, *, allow_unknown_rules: bool = False) -> RuleCon
         known = {rule.id for rule in all_rules()}
         unknown = sorted(set(config.rules) - known)
         if unknown:
-            raise RuleConfigError(f"invalid rule config: unknown rule ids {unknown}")
+            raise RuleConfigError(
+                f"invalid rule config: {len(unknown)} unknown rule id(s); known ids are {', '.join(sorted(known))}"
+            )
     return config

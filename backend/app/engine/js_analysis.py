@@ -17,6 +17,7 @@ import threading
 from collections.abc import Iterator
 from typing import Any
 
+from backend.app.engine import budget
 from backend.app.engine.scoring import DYNAMIC_KINDS, ArgInfo
 from backend.app.engine.snippets import redact_secrets
 
@@ -24,6 +25,9 @@ Node = Any  # tree_sitter.Node
 
 MAX_TRACE_DEPTH = 3
 MAX_TEXT = 60
+# dotted() only needs the start of a node: every name it is compared with is short. Reading
+# whole nodes made `a.b.b.b...` chains quadratic (a 100 KB file took a minute).
+MAX_DOTTED_BYTES = 1024
 SCOPE_TYPES = frozenset({
     "program", "function_declaration", "function_expression", "arrow_function", "method_definition",
     "generator_function_declaration", "generator_function", "function",
@@ -45,6 +49,7 @@ def iter_nodes(root: Node) -> Iterator[Node]:
     stack = [root]
     while stack:
         node = stack.pop()
+        budget.check()
         yield node
         stack.extend(reversed(node.children))
 
@@ -68,6 +73,7 @@ def call_arguments(call: Node) -> list[Node]:
 class JsContext:
     def __init__(self, tree: Any) -> None:
         self.root = tree.root_node
+        self._source: bytes = self.root.text or b""
         self.calls: list[Node] = []
         self.assignments: list[Node] = []  # assignment_expression + augmented_assignment_expression
         self.declarators: list[Node] = []
@@ -84,6 +90,7 @@ class JsContext:
         stack = [(self.root, self.root)]
         while stack:
             node, scope = stack.pop()
+            budget.check()
             inner = node if node.type in SCOPE_TYPES else scope
             for child in reversed(node.children):
                 self._scope[child.id] = inner
@@ -181,8 +188,12 @@ class JsContext:
         )
 
     def dotted(self, node: Node) -> str:
-        """`window.location.hash` style text without whitespace (for member chains)."""
-        return re.sub(r"\s+", "", self.text(node))
+        """`window.location.hash` style text without whitespace (for member chains).
+
+        Only the first MAX_DOTTED_BYTES of the node are read, so this is O(1) per node.
+        """
+        end = min(node.end_byte, node.start_byte + MAX_DOTTED_BYTES)
+        return re.sub(r"\s+", "", self._source[node.start_byte:end].decode("utf-8", "replace"))
 
     def lookup(self, ident: Node) -> tuple[int, Node] | None:
         """Latest binding of `ident` before its use, searching enclosing scopes outwards."""
@@ -240,6 +251,7 @@ class JsContext:
             stack = [node]
             while stack:
                 current = stack.pop()
+                budget.check()
                 if current.type == "binary_expression":
                     operator = current.child_by_field_name("operator")
                     left, right = current.child_by_field_name("left"), current.child_by_field_name("right")

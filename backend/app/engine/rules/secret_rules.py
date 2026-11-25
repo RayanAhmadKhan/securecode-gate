@@ -22,7 +22,7 @@ from collections import Counter
 from collections.abc import Iterator
 from typing import Any
 
-from backend.app.engine import js_analysis
+from backend.app.engine import js_analysis, python_analysis
 from backend.app.engine.js_analysis import string_value
 from backend.app.engine.python_analysis import name_words
 from backend.app.engine.rules.base import Rule, RuleMatch
@@ -157,7 +157,7 @@ class GEN001HardcodedSecret(Rule):
         )
 
     def _python(self, tree: ast.Module) -> Iterator[RuleMatch]:
-        for node in ast.walk(tree):
+        for node in python_analysis.walk(tree):
             candidates: list[tuple[str, ast.expr, ast.AST]] = []
             if isinstance(node, ast.Assign):
                 for target in node.targets:
