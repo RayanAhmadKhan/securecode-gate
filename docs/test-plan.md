@@ -49,9 +49,9 @@ markers in the fixture source.
 | T4.2 | `uncompressed_too_large.zip` (60 MB uncompressed, each entry ~40:1) | 413 `UPLOAD_TOO_LARGE` | As expected | `tests/test_t5_malicious.py::test_malicious_upload_rejected_with_stable_code[uncompressed_too_large]` | Pass |
 | T4.3 | `too_many_files.zip` (2,500 entries) | 400 `ZIP_TOO_MANY_FILES` | As expected | `tests/test_t5_malicious.py::test_malicious_upload_rejected_with_stable_code[too_many_files]` | Pass |
 | T4.4 | ZIP of exactly 10 MB (10,485,760 bytes), and 10 MB + 1 byte | First accepted (201), second 413 `UPLOAD_TOO_LARGE` with a `rejected` scan row | As expected | `tests/test_t4_size_limits.py::test_zip_exactly_at_size_limit_is_accepted`; `tests/test_t4_size_limits.py::test_zip_one_byte_over_size_limit_is_rejected` | Pass |
+| T4.5 | Generated fixtures really exceed the limits they test | Sizes/ratios/counts as designed, limits equal to server defaults | As designed | `tests/test_upload_security.py::test_limits_match_server_defaults` | Pass |
 | T4.6 | Total uncompressed exactly at the limit, and limit + 1 byte (incompressible data, limit lowered to 8 KB for the test) | First accepted, second 413 `UPLOAD_TOO_LARGE` | As expected | `tests/test_t4_size_limits.py::test_total_uncompressed_size_boundary` | Pass |
 | T4.7 | Exactly 2,000 entries, and 2,001 (also: 2,000 files + 1 folder entry) | First accepted with 2,000 files analysed, the others 400 `ZIP_TOO_MANY_FILES` | As expected | `tests/test_t4_size_limits.py::test_entry_count_boundary`; `tests/test_t4_size_limits.py::test_directory_entries_count_towards_the_entry_limit` | Pass |
-| T4.5 | Generated fixtures really exceed the limits they test | Sizes/ratios/counts as designed, limits equal to server defaults | As designed | `tests/test_upload_security.py::test_limits_match_server_defaults` | Pass |
 
 ## T5 — Malicious uploads
 
