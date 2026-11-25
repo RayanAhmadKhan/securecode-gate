@@ -60,6 +60,8 @@ test("totals, locations, durations and skip reasons", () => {
   assert.equal(view.skipReason("rule_error:JS002"), "rule JS002 failed on this file");
   assert.equal(view.skipReason("too_large"), "is larger than 1 MB, so it was not analysed");
   assert.equal(view.skipReason("timeout"), "took too long to analyse (over 10 s), so its findings are not shown");
+  assert.equal(view.skipReason("scan_timeout"),
+    "was not analysed because the scan reached its 2-minute limit; review it by hand");
   assert.equal(view.skipReason("something_new"), "was not analysed");
 });
 

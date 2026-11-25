@@ -90,6 +90,7 @@ const SKIP_REASONS = {
   too_large: "is larger than 1 MB, so it was not analysed",
   // Findings of a timed-out file are dropped, so say so: the analyst should review it by hand.
   timeout: "took too long to analyse (over 10 s), so its findings are not shown",
+  scan_timeout: "was not analysed because the scan reached its 2-minute limit; review it by hand",
 };
 
 /** Human explanation for a skipped file's reason code. */
