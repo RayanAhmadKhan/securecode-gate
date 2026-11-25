@@ -11,6 +11,10 @@ Security / robustness decisions:
   FILE_TIME_BUDGET_SECONDS for parsing plus all rules (budget.py); a file that uses it up is
   skipped as "timeout" and none of its findings are kept, so a half-analysed file never looks
   complete.
+- The whole scan also has SCAN_TIME_BUDGET_SECONDS. A ZIP may hold 2,000 files that each stay
+  under the per-file budget (2,000 x 0.26 s was about 9 minutes in review of PR #21). Each file's
+  budget is capped by the time the scan has left; once it is gone, the file being analysed and
+  every later file are skipped as "scan_timeout", and the findings so far are kept.
 - Line endings are normalised to "\n" before parsing, and lines are split on "\n" only, the
   way both parsers count lines. (`str.splitlines()` also splits on form feeds, U+2028 and
   other characters the parsers don't treat as line breaks, which put snippets on the wrong
@@ -39,13 +43,14 @@ logger = logging.getLogger("scg.engine")
 LANGUAGE_BY_EXTENSION = {".py": "python", ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript"}
 MAX_FILE_BYTES = 1024 * 1024
 FILE_TIME_BUDGET_SECONDS = 10.0
+SCAN_TIME_BUDGET_SECONDS = 120.0
 
 
 @dataclass(frozen=True)
 class SkippedFile:
     path: str
     # "not_utf8" | "binary" | "syntax_error" | "unparseable" | "symlink" | "too_large" | "timeout"
-    # | "unreadable" | "rule_error:<id>"
+    # | "scan_timeout" | "unreadable" | "rule_error:<id>"
     reason: str
 
 
@@ -142,6 +147,7 @@ class _Skip(Exception):
 
 
 def _scan_files(root: Path, active: dict[str, list[_ActiveRule]], min_confidence: str, result: ScanResult) -> None:
+    scan_deadline = budget.time.monotonic() + SCAN_TIME_BUDGET_SECONDS
     for rel, full, is_link in _iter_files(root):
         language = LANGUAGE_BY_EXTENSION.get(full.suffix.lower())
         if language is None:
@@ -150,9 +156,13 @@ def _scan_files(root: Path, active: dict[str, list[_ActiveRule]], min_confidence
         if is_link:
             result.skipped.append(SkippedFile(rel, "symlink"))
             continue
+        scan_left = scan_deadline - budget.time.monotonic()
+        if scan_left <= 0:
+            result.skipped.append(SkippedFile(rel, "scan_timeout"))
+            continue
         try:
             source = _read_source(full)
-            with budget.file_budget(FILE_TIME_BUDGET_SECONDS):
+            with budget.file_budget(min(FILE_TIME_BUDGET_SECONDS, scan_left)):
                 findings, rule_errors = _scan_one(language, source, rel, active[language], min_confidence)
         except _Skip as skip:
             result.skipped.append(SkippedFile(rel, skip.reason))
@@ -161,8 +171,9 @@ def _scan_files(root: Path, active: dict[str, list[_ActiveRule]], min_confidence
             result.skipped.append(SkippedFile(rel, exc.reason))
             continue
         except budget.FileTimeout:
-            logger.warning("engine time budget used up on %s; file skipped", rel)
-            result.skipped.append(SkippedFile(rel, "timeout"))
+            whole_scan = budget.time.monotonic() >= scan_deadline
+            logger.warning("engine %s time budget used up on %s; file skipped", "scan" if whole_scan else "file", rel)
+            result.skipped.append(SkippedFile(rel, "scan_timeout" if whole_scan else "timeout"))
             continue
         result.files_scanned += 1
         result.findings.extend(findings)

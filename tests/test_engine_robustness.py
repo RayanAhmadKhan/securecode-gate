@@ -78,6 +78,35 @@ def test_a_file_that_runs_out_of_time_is_skipped_without_partial_findings(tmp_pa
     assert {f.file_path for f in result.findings} == {"a_small.py", "c_small.js"}  # nothing from b_slow.js
 
 
+def test_the_whole_scan_has_a_budget_and_keeps_earlier_findings(tmp_path, monkeypatch, fake_clock) -> None:
+    # Each small file reads the clock a few dozen times; the scan has room for only some of them.
+    monkeypatch.setattr(runner, "SCAN_TIME_BUDGET_SECONDS", 0.03)
+    for name in "abcdefghij":
+        write(tmp_path, f"{name}.py", SINK_PY)
+    result = run_scan(tmp_path)
+    reasons = skipped(result)
+    assert set(reasons.values()) == {"scan_timeout"}
+    scanned = sorted({f.file_path for f in result.findings})
+    assert 1 <= len(scanned) < 10 and len(scanned) + len(reasons) == 10
+    assert scanned == [f"{n}.py" for n in "abcdefghij"[: len(scanned)]]  # files in order, then the cut-off
+    assert result.files_scanned == len(scanned)
+
+
+def test_a_file_cut_off_by_the_scan_budget_is_reported_as_scan_timeout(tmp_path, monkeypatch, fake_clock) -> None:
+    monkeypatch.setattr(runner, "FILE_TIME_BUDGET_SECONDS", 1000)  # only the scan budget can stop it
+    monkeypatch.setattr(runner, "SCAN_TIME_BUDGET_SECONDS", 0.5)
+    write(tmp_path, "a_slow.js", "eval(x);\nvar y = a" + ".b" * 300_000 + ";\n")
+    write(tmp_path, "b_small.py", SINK_PY)
+    result = run_scan(tmp_path)
+    assert skipped(result) == {"a_slow.js": "scan_timeout", "b_small.py": "scan_timeout"}
+    assert result.findings == []
+
+
+def test_the_default_scan_budget() -> None:
+    assert runner.SCAN_TIME_BUDGET_SECONDS == 120
+    assert runner.SCAN_TIME_BUDGET_SECONDS > runner.FILE_TIME_BUDGET_SECONDS
+
+
 def test_with_no_time_left_every_file_times_out_and_nothing_crashes(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(runner, "FILE_TIME_BUDGET_SECONDS", -1)
     write(tmp_path, "a.py", SINK_PY)
