@@ -5,31 +5,29 @@ integration walkthrough of the whole demo flow.
 
 | | |
 |---|---|
-| Code tested | `main` at `29973c6`, plus a separate run of `main` merged with the open integration PRs #19, #21 and #22 |
+| Code tested | `main` at `b06ee60` (after the integration PRs #19, #21 and #22) with this branch merged |
 | Local run | Windows 11, Python 3.12.10, Node 24.18.0 |
-| CI | GitHub Actions, Ubuntu, Python 3.11: green on `main` and on #19, #21 and #22 |
+| CI | GitHub Actions, Ubuntu, Python 3.11: green on `main` and on every integration PR |
 | Date | 2026-11-25 |
 
 ## Summary
 
-- **Every test-plan row passes: 46 of 46 (100 %, target ≥ 80 %).** Each row is checked against the
+- **Every test-plan row passes: 49 of 49 (100 %, target ≥ 80 %).** Each row is checked against the
   pytest results of the tests it cites; the table at the end is generated from that run.
-- **Full suite on `main`:** 778 passed, 1 skipped, 0 failed, 95 % line coverage of `backend/` (CI fails
-  below 70 %). With this PR's 77 new tests: 855 passed, 1 skipped. The skipped test creates a symlink, which Windows does not allow without admin rights; it
-  runs and passes on CI (Linux).
-- **`main` with #19, #21 and #22 merged:** the three PRs merge without conflicts. 855 passed, 1 skipped,
-  0 failed, 95 % coverage.
+- **Full suite:** 939 passed, 1 skipped, 0 failed, 95 % line coverage of `backend/` (CI fails below
+  70 %). The skipped test creates a symlink, which Windows does not allow without admin rights; it runs
+  and passes on CI (Linux).
 - **Engine evaluation** ([evaluation.md](evaluation.md), from `scripts/run_eval.py`): core set 74 TP,
   0 FP, 0 FN (precision and recall 1.00 for every rule); full set including the documented limitations,
-  precision 0.96 and recall 0.91; about 2 ms mean per file. A rerun today on `main` and on the merged
-  PRs gave exactly the same detection numbers, so the engine changes in #21 do not change any finding.
-- **No open critical issues.** Two issues are open, neither critical, and both are fixed by open PRs:
-  #18 (rule config error wording, fixed by #21) and #20 (labels for two new skip reasons, fixed by #22).
+  precision 0.96 and recall 0.91; about 2 ms mean per file. A rerun on `b06ee60` gave exactly the same
+  detection numbers, so the engine robustness changes (#21) did not change any finding.
+- **No open issues.** The two raised during integration, #18 (rule config error wording) and #20
+  (labels for the new skip reasons), were fixed and closed by #21 and #22.
 
 ## Integration walkthrough
 
 The full demo flow was run by hand against a live server with a fresh database, as admin, analyst and
-viewer. Screenshots of every screen are in [screenshots/](screenshots/README.md) (added by #22).
+viewer. Screenshots of every screen are in [screenshots/](screenshots/README.md).
 
 | Step | Result | Evidence |
 |---|---|---|
@@ -49,29 +47,20 @@ viewer. Screenshots of every screen are in [screenshots/](screenshots/README.md)
 
 ### Problems found and where they are fixed
 
-| Problem | Area | Fixed in | Test |
+All fixed and merged; each is covered by a test-plan row.
+
+| Problem | Area | Fixed in | Row |
 |---|---|---|---|
-| Report export had no rate limit (login and upload did) | Rayan (API) | #19 | `tests/test_api_security_review.py` |
-| A 100 KB JavaScript member chain took 56 s to scan; a 5 MB file ran out of memory | Ikhlas (engine) | #21 (1 MB cap, 10 s per-file budget, ~2 s now) | `tests/test_engine_robustness.py` |
-| Snippets taken from the wrong line after a form feed, U+2028 or CR-only line endings | Ikhlas (engine) | #21 | `tests/test_engine_robustness.py` |
-| Rule config errors showed Pydantic type names and echoed submitted rule ids (#18) | Ikhlas (engine) | #21 | `tests/test_engine_robustness.py` |
+| Report export had no rate limit (login and upload did) | Rayan (API) | #19 | TF.15 |
+| A 100 KB JavaScript member chain took 56 s to scan; a 5 MB file ran out of memory | Ikhlas (engine) | #21 (1 MB cap, 10 s per-file budget; about 2 s now) | TF.16 |
+| No limit on a whole scan: 2,000 files that each stay under the per-file budget took about 9 minutes (found in review of #21) | Ikhlas (engine) | #21 (120 s per scan, remaining files `scan_timeout`) | TF.16 |
+| Snippets taken from the wrong line after a form feed, U+2028 or CR-only line endings | Ikhlas (engine) | #21 | TF.16 |
+| Rule config errors showed Pydantic type names and echoed submitted rule ids (#18) | Ikhlas (engine) | #21 | TF.16 |
 | tree-sitter 0.26.1 crashes the whole process when its cancellable parse is used on sources over 64 KB | third-party | #21 avoids it (documented in `engine/budget.py`) | — |
-| Focus rings were 2.1:1 against the page (WCAG needs 3:1) | Dawood (frontend) | #22 | `tests/test_frontend_css.py` |
-| Pages with tables were 657–885 px wide on a 375 px phone | Dawood (frontend) | #22 | `tests/test_frontend_css.py` |
-| No labels for the new `too_large` / `timeout` skip reasons (#20) | Dawood (frontend) | #22 | `tests/js/scan-view.test.mjs` |
-| Nothing checked that the tests the plan cites still exist; T4.5 was listed out of order | Ghulam (tests/docs) | this PR | `tests/test_test_results.py` |
-
-### Tests added by the open PRs
-
-Not on `main` yet, so they have no plan row; they will get rows once the PRs are merged. Results from
-the merged run:
-
-| PR | Test file | Result |
-|---|---|---|
-| #19 | `tests/test_api_security_review.py`: every route's guard against the contract role table, export rate limit, no credential leaks | 19 passed |
-| #21 | `tests/test_engine_robustness.py`: size cap, time budget, encodings, line breaks, deep nesting, config messages | 36 passed |
-| #22 | `tests/test_frontend_css.py`: colour contrast of the theme tokens, focus rings, table wrapper | 22 passed |
-| #22 | `tests/js/scan-view.test.mjs`: the two new skip labels | passed (in `tests/test_frontend_js.py`, 5 passed) |
+| Focus rings were 2.1:1 against the page (WCAG needs 3:1) | Dawood (frontend) | #22 | TF.17 |
+| Pages with tables were 657–885 px wide on a 375 px phone | Dawood (frontend) | #22 | TF.17 |
+| No labels for the new `too_large`, `timeout` and `scan_timeout` skip reasons (#20) | Dawood (frontend) | #22 | TF.17 |
+| Nothing checked that the tests the plan cites still exist; T4.5 was listed out of order | Ghulam (tests/docs) | this PR | all rows (`tests/test_test_results.py`) |
 
 ## Results by test-plan row
 
@@ -91,9 +80,9 @@ as "No test found".
 
 | | Result |
 |---|---|
-| Test-plan rows passing | **46 / 46 (100%)**, target ≥ 80% |
+| Test-plan rows passing | **49 / 49 (100%)**, target ≥ 80% |
 | Rows failing / no test found / skipped | 0 / 0 / 0 |
-| pytest test cases | 856: 855 passed, 0 failed, 1 skipped |
+| pytest test cases | 940: 939 passed, 0 failed, 1 skipped |
 
 
 ### T1 — Seeded vulnerabilities are detected
@@ -171,5 +160,8 @@ as "No test found".
 | TF.12 | Admin changes JS002 high → medium → disabled; the same ZIP is scanned after each change (PY003 as an … | ✅ Pass | 5/5 passed | [`test_config_traceability.py`](../tests/test_config_traceability.py)<br>[`test_admin_api.py::test_config_change_applies_to_the_next_scan`](../tests/test_admin_api.py)<br>[`test_admin_api.py::test_put_creates_a_new_version_with_diff`](../tests/test_admin_api.py) |
 | TF.13 | Frontend renders attacker-controlled snippet text | ✅ Pass | 18/18 passed | [`test_frontend.py::test_js_never_turns_data_into_html`](../tests/test_frontend.py)<br>[`test_frontend.py::test_markup_is_csp_compatible`](../tests/test_frontend.py) |
 | TF.14 | Oversized input: 3 MB login body, suppression reason of 501 vs 500 characters, change note of 501, a config … | ✅ Pass | 11/11 passed | [`test_tfinal.py::test_huge_login_body_is_rejected_and_not_echoed`](../tests/test_tfinal.py)<br>[`test_tfinal.py::test_suppression_reason_length_boundary`](../tests/test_tfinal.py)<br>[`test_tfinal.py::test_oversized_admin_input_is_rejected`](../tests/test_tfinal.py)<br>[`test_tfinal.py::test_oversized_query_strings_are_rejected`](../tests/test_tfinal.py) |
+| TF.15 | Every `/api` route's real dependency tree compared with the role table in `docs/contracts.md`; 4 report … | ✅ Pass | 19/19 passed | [`test_api_security_review.py`](../tests/test_api_security_review.py) |
+| TF.16 | Hostile source files: over 1 MB, deep nesting, 100 KB member and `+` chains, UTF-16, Latin-1, NUL bytes, form … | ✅ Pass | 39/39 passed | [`test_engine_robustness.py`](../tests/test_engine_robustness.py) |
+| TF.17 | Every screen at 1280 px and 375 px in a real browser (Edge): headings, accessible names, contrast, Tab order … | ✅ Pass | 23/23 passed | [`test_frontend_css.py`](../tests/test_frontend_css.py)<br>[`test_frontend_js.py::test_js_behaviour[scan-view.test.mjs]`](../tests/test_frontend_js.py) |
 
 <!-- GENERATED: end -->
