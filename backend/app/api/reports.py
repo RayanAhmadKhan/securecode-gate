@@ -12,6 +12,9 @@ Security decisions:
 - Snippets are redacted again by the report builders (defence in depth); responses are
   `Cache-Control: no-store` like every API response (SecurityMiddleware).
 - Every export is audited as `report.export` with the format and how many findings left the server.
+- Exports are rate limited per user (`export_rate_limit_per_minute`), checked before the scan is
+  loaded: building a report reads every finding, so one account must not be able to hammer it.
+  Hitting the limit is audited as `ratelimit.hit`.
 """
 from __future__ import annotations
 
@@ -23,7 +26,9 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Request, Response
 
 from backend.app.auth.dependencies import client_ip, require_role
+from backend.app.auth.rate_limit import get_limiter
 from backend.app.auth.sessions import Session
+from backend.app.config import Settings
 from backend.app.db import audit_repo, findings_repo, scans_repo
 from backend.app.db.connection import get_db
 from backend.app.db.timeutil import to_iso, utcnow
@@ -46,6 +51,21 @@ def _load_completed_scan(conn: sqlite3.Connection, scan_id: str) -> dict[str, An
     return scan
 
 
+def _enforce_rate_limit(request: Request, conn: sqlite3.Connection, session: Session) -> None:
+    settings: Settings = request.app.state.settings
+    limiter = get_limiter(request, "report_export", settings.export_rate_limit_per_minute)
+    allowed, retry_after = limiter.hit(f"user:{session.user.id}")
+    if not allowed:
+        audit_repo.log_event(
+            conn, session.user, "ratelimit.hit", ("route", "GET /api/scans/{id}/report"), "denied",
+            client_ip(request), {"scope": "report_export"},
+        )
+        raise ApiError(
+            429, ErrorCode.RATE_LIMITED, "Too many report exports. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 def report_filename(scan_id: str, fmt: str) -> str:
     return f"securecode-gate-{scan_id}.{'sarif' if fmt == 'sarif' else 'json'}"
 
@@ -58,6 +78,7 @@ def export_report(
     session: Session = Depends(require_role("analyst", "admin")),
     conn: sqlite3.Connection = Depends(get_db),
 ) -> Response:
+    _enforce_rate_limit(request, conn, session)
     scan = _load_completed_scan(conn, scan_id)
     findings = findings_repo.list_for_scan(conn, scan["id"])
     if format == "sarif":

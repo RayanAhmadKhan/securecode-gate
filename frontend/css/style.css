@@ -11,7 +11,10 @@
   --primary: #1d4ed8;
   --primary-hover: #1e40af;
   --primary-text: #ffffff;
-  --focus: #f59e0b;
+  /* Focus rings must reach 3:1 against what is behind them (WCAG 1.4.11). #b45309 is about
+     5.4:1 on --bg and --surface; the dark header uses --focus-on-dark (about 8:1 on #0f172a). */
+  --focus: #b45309;
+  --focus-on-dark: #f59e0b;
 
   --danger-bg: #fdecec;
   --danger-text: #8a1c1c;
@@ -71,6 +74,10 @@ a:hover {
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+.site-header :focus-visible {
+  outline-color: var(--focus-on-dark);
 }
 
 [hidden] {
@@ -395,6 +402,10 @@ input[aria-invalid="true"] {
 /* ---------- Tables ---------- */
 
 .table-wrap {
+  /* position: relative makes this the containing block of absolutely positioned children
+     (the .visually-hidden "Actions" header), so overflow-x clips them too. Without it they
+     escaped and widened the whole page to ~885px on a 375px phone. */
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
