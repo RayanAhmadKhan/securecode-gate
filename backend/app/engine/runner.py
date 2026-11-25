@@ -6,6 +6,15 @@ Security / robustness decisions:
 - A file that cannot be decoded or parsed, or a rule that raises, is recorded in
   `ScanResult.skipped` with a reason; the rest of the scan continues. The scan never crashes
   because of one bad file.
+- Files over MAX_FILE_BYTES (1 MB) are skipped as "too_large" without being read: real source
+  files are far smaller, and parse/analysis time grows with size. Every file also gets
+  FILE_TIME_BUDGET_SECONDS for parsing plus all rules (budget.py); a file that uses it up is
+  skipped as "timeout" and none of its findings are kept, so a half-analysed file never looks
+  complete.
+- Line endings are normalised to "\n" before parsing, and lines are split on "\n" only, the
+  way both parsers count lines. (`str.splitlines()` also splits on form feeds, U+2028 and
+  other characters the parsers don't treat as line breaks, which put snippets on the wrong
+  line.)
 - Output is sorted, so the same input always gives the same findings in the same order.
 """
 from __future__ import annotations
@@ -17,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from backend.app.engine import js_analysis, python_analysis
+from backend.app.engine import budget, js_analysis, python_analysis
 from backend.app.engine.models import Finding
 from backend.app.engine.parsers import ParseError, parse_javascript, parse_python
 from backend.app.engine.rule_config import load_rule_config
@@ -28,12 +37,16 @@ from backend.app.engine.snippets import char_column, extract_snippet, fingerprin
 logger = logging.getLogger("scg.engine")
 
 LANGUAGE_BY_EXTENSION = {".py": "python", ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript"}
+MAX_FILE_BYTES = 1024 * 1024
+FILE_TIME_BUDGET_SECONDS = 10.0
 
 
 @dataclass(frozen=True)
 class SkippedFile:
     path: str
-    reason: str  # "not_utf8" | "binary" | "syntax_error" | "unparseable" | "symlink" | "rule_error:<id>" ...
+    # "not_utf8" | "binary" | "syntax_error" | "unparseable" | "symlink" | "too_large" | "timeout"
+    # | "unreadable" | "rule_error:<id>"
+    reason: str
 
 
 @dataclass
@@ -102,6 +115,32 @@ def run_scan(path: Path | str, rule_config: dict[str, Any] | None = None) -> Sca
     return result
 
 
+def _read_source(full: Path) -> str:
+    """Decoded text with "\n" line endings. Raises _Skip with the reason when it can't be used."""
+    try:
+        if full.stat().st_size > MAX_FILE_BYTES:
+            raise _Skip("too_large")
+        with full.open("rb") as handle:
+            data = handle.read(MAX_FILE_BYTES + 1)  # the file may have grown since stat()
+    except OSError:
+        raise _Skip("unreadable") from None
+    if len(data) > MAX_FILE_BYTES:
+        raise _Skip("too_large")
+    try:
+        source = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise _Skip("not_utf8") from None
+    if "\x00" in source:
+        raise _Skip("binary")
+    return source.replace("\r\n", "\n").replace("\r", "\n")
+
+
+class _Skip(Exception):
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
 def _scan_files(root: Path, active: dict[str, list[_ActiveRule]], min_confidence: str, result: ScanResult) -> None:
     for rel, full, is_link in _iter_files(root):
         language = LANGUAGE_BY_EXTENSION.get(full.suffix.lower())
@@ -111,37 +150,47 @@ def _scan_files(root: Path, active: dict[str, list[_ActiveRule]], min_confidence
         if is_link:
             result.skipped.append(SkippedFile(rel, "symlink"))
             continue
-
         try:
-            source = full.read_bytes().decode("utf-8-sig")
-        except UnicodeDecodeError:
-            result.skipped.append(SkippedFile(rel, "not_utf8"))
+            source = _read_source(full)
+            with budget.file_budget(FILE_TIME_BUDGET_SECONDS):
+                findings, rule_errors = _scan_one(language, source, rel, active[language], min_confidence)
+        except _Skip as skip:
+            result.skipped.append(SkippedFile(rel, skip.reason))
             continue
-        except OSError:
-            result.skipped.append(SkippedFile(rel, "unreadable"))
-            continue
-        if "\x00" in source:
-            result.skipped.append(SkippedFile(rel, "binary"))
-            continue
-
-        try:
-            tree = _parse(language, source, rel)
         except ParseError as exc:
             result.skipped.append(SkippedFile(rel, exc.reason))
             continue
-
+        except budget.FileTimeout:
+            logger.warning("engine time budget used up on %s; file skipped", rel)
+            result.skipped.append(SkippedFile(rel, "timeout"))
+            continue
         result.files_scanned += 1
-        lines = source.splitlines()
-        for active_rule in active[language]:
-            try:
-                matches = list(active_rule.rule.check(tree, source, rel))
-            except Exception:  # a buggy rule must not break the scan
-                logger.exception("rule %s failed on %s", active_rule.rule.id, rel)
-                result.skipped.append(SkippedFile(rel, f"rule_error:{active_rule.rule.id}"))
-                continue
-            for match in matches:
-                if meets_min_confidence(match.confidence, min_confidence):
-                    result.findings.append(_to_finding(active_rule, match, rel, lines, language))
+        result.findings.extend(findings)
+        result.skipped.extend(SkippedFile(rel, f"rule_error:{rule_id}") for rule_id in rule_errors)
+
+
+def _scan_one(
+    language: str, source: str, rel: str, rules: list[_ActiveRule], min_confidence: str
+) -> tuple[list[Finding], list[str]]:
+    """Parse one file and run its rules. Raises ParseError, or FileTimeout when out of time."""
+    tree = _parse(language, source, rel)
+    lines = source.split("\n")
+    findings: list[Finding] = []
+    rule_errors: list[str] = []
+    for active_rule in rules:
+        budget.check_now()
+        try:
+            matches = list(active_rule.rule.check(tree, source, rel))
+        except budget.FileTimeout:
+            raise
+        except Exception:  # a buggy rule must not break the scan
+            logger.exception("rule %s failed on %s", active_rule.rule.id, rel)
+            rule_errors.append(active_rule.rule.id)
+            continue
+        for match in matches:
+            if meets_min_confidence(match.confidence, min_confidence):
+                findings.append(_to_finding(active_rule, match, rel, lines, language))
+    return findings, rule_errors
 
 
 def scan_directory(path: Path | str, rule_config: dict[str, Any] | None) -> list[Finding]:

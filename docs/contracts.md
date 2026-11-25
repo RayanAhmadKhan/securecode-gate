@@ -362,8 +362,10 @@ Response `201`:
   number of suppressed findings.
 - `file_count` = analysable files extracted; `files_ignored` = other files in the ZIP.
 - `skipped_files` = analysable files the engine could not read or parse (`syntax_error`,
-  `not_utf8`, `binary`, `unparseable`, `rule_error:<id>` …), at most 200 entries. They are shown so an
-  unparseable file cannot silently hide findings.
+  `not_utf8`, `binary`, `unparseable`, `unreadable`, `symlink`, `rule_error:<id>`, `too_large` for
+  files over 1 MB, `timeout` for files that used up the engine's 10 s per-file budget), at most 200
+  entries. They are shown so an unparseable file cannot silently hide findings. A `timeout` file
+  keeps none of its findings.
 - The scan always uses the **current** rule config. If none exists yet, version 1 (all rules
   enabled at their default severity) is created and audited as `config.change`.
 
