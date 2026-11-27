@@ -1,7 +1,7 @@
 
 # SecureCode Gate — Threat Model
 
-Owner: Ghulam Dastgir (QA). Last updated: 2026-11-27 (v1.0). Update this file whenever a
+Owner: Ghulam Dastgir (QA). Last updated: 2026-11-27 (v1.1). Update this file whenever a
 mitigation lands or a new threat is found; every row must point at code and at a test.
 
 ## 1. Scope
@@ -56,6 +56,7 @@ designed and assigned to an owner, tests may already exist as `xfail`.
 | TM-16 | Tampering, Repudiation | **Rule config tampering** to silently hide findings | Admin-only API; every change is a new version row (UPDATE blocked by trigger) with a change note and a `config.change` audit event; each scan records its `rule_config_version` | `backend/app/db/schema.sql`; `backend/app/api/admin.py`; `backend/app/engine/rule_config.py` | `tests/test_db_schema.py::test_rule_config_versions_are_immutable`; `tests/test_admin_api.py::test_put_creates_a_new_version_with_diff`; `tests/test_admin_api.py::test_non_admins_are_denied_and_audited`; `tests/test_admin_api.py::test_config_change_applies_to_the_next_scan` | Implemented |
 | TM-17 | Tampering | **Scan evasion**: a file padded until it can't be parsed (e.g. a 3,000-term concatenation) is skipped, hiding its findings | Skipped files are recorded with a reason, not silently dropped; the scans API returns them as `skipped_files` and the scan page lists them under "Files not analysed" with a plain-language reason (screenshot `docs/screenshots/11-scan-skipped-files.png`); timed-out files keep no partial findings | `backend/app/engine/runner.py` (`ScanResult.skipped`); `backend/app/api/scans.py`; `frontend/js/scan-view.js` | `tests/test_engine_core.py::test_bad_files_are_skipped_with_reason_and_scan_continues`; `tests/test_scans_api.py::test_upload_scans_and_stores_findings`; `tests/test_frontend_js.py::test_js_behaviour[scan-view.test.mjs]`; `tests/test_engine_robustness.py::test_a_file_that_runs_out_of_time_is_skipped_without_partial_findings` | Implemented |
 | TM-18 | Repudiation, Tampering | **Suppression abuse**: hiding a real finding without a trace, or rewriting/deleting the reason later | Suppress needs analyst/admin, CSRF, `confirm: true` and a 10–500 character reason; un-suppress is admin only; both audited with who/why; suppression rows are never deleted and only the revoke columns can change once (DB triggers); one active suppression per fingerprint (partial unique index) | `backend/app/api/findings.py`, `backend/app/db/suppressions_repo.py`, `backend/app/db/schema.sql` | `tests/test_suppression_api.py::test_viewer_cannot_suppress_and_is_audited`; `tests/test_suppression_api.py::test_analyst_cannot_unsuppress`; `tests/test_suppression_api.py::test_suppressions_cannot_be_deleted_or_rewritten`; `tests/test_suppression_api.py::test_admin_unsuppress_revokes_and_keeps_history` | Implemented |
+| TM-19 | Elevation of privilege, Repudiation, Denial of service | **Account management abuse**: a one-click admin account created by mistake or by a hijacked session; account changes (disable, role, password) made without a trace; an admin locking every other admin out; a disabled user's open session still working | Creating an account and every change need `confirm: true` (and a ticked confirmation in the UI) plus CSRF; all are audited as `user.*` without the password; disabling and password resets end the account's sessions at once; an admin can't disable or demote themselves and the last enabled admin can't be removed; unknown ids get the generic 404 | `backend/app/api/admin.py`, `backend/app/db/users_repo.py`, `frontend/js/admin.js` | `tests/test_user_admin.py::test_creating_a_user_needs_confirmation`; `tests/test_user_admin.py::test_disable_signs_the_user_out_and_blocks_sign_in`; `tests/test_user_admin.py::test_every_change_needs_confirmation_and_csrf`; `tests/test_user_admin.py::test_admins_cannot_disable_or_demote_themselves`; `tests/test_user_admin.py::test_the_last_enabled_admin_cannot_be_removed`; `tests/test_user_admin.py::test_password_reset_ends_sessions_and_swaps_the_password`; `tests/test_user_admin.py::test_non_admins_are_refused_and_audited` | Implemented |
 
 ## 5. Residual risks and assumptions
 
@@ -76,8 +77,12 @@ designed and assigned to an owner, tests may already exist as `xfail`.
 - **One server process per database.** Startup recovery assumes no other process is scanning; running
   uvicorn with `--workers` would let a restarted worker fail another worker's scans
   ([setup guide §6](setup-guide.md#6-run-the-server)).
-- **No in-portal account disable, password reset or role change.** Admins use the documented database
-  commands ([admin guide](admin-guide.md#incident-commands)), which are not audited.
+- **The emergency account commands are not audited.** Account changes are made, confirmed and
+  audited in the portal (TM-19). The database commands remain only for when no admin can sign in
+  ([admin guide](admin-guide.md#incident-commands)), and they leave no audit entry.
+- **A disabled account's sign-in message doesn't say it was disabled.** It says "This account is
+  locked. Try again later, or ask an administrator.", which is true for both a lockout and a disable
+  and reveals neither.
 
 ## 6. How to keep this honest
 
