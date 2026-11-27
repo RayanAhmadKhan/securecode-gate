@@ -89,7 +89,8 @@ Code: `backend/app/errors.py` (`ErrorCode`, `ApiError`). Raise `ApiError(status,
 - Reject absolute paths, `..` segments, drive letters, and symlinks.
 - Only `.py .js .mjs .cjs` are analyzed; other files are ignored and counted.
 - Extract into a server-generated temp dir under `SCG_UPLOAD_TMP_DIR` and **delete it after the scan**
-  (in a `finally` block). We keep only findings (with redacted snippets) and the ZIP's sha256.
+  (in a `finally` block). A crash skips that `finally`, so at startup the server also deletes every
+  leftover `scan-<32 hex>` folder there. We keep only findings (with redacted snippets) and the ZIP's sha256.
 
 How it is enforced (`backend/app/upload/receive.py`, `backend/app/upload/safe_zip.py`):
 - The body is read only **after** login, CSRF and role checks. A `Content-Length` above
