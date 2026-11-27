@@ -1,4 +1,6 @@
-// Admin page: rule config editor, audit log with filters, and user creation.
+// Admin page: rule config editor, audit log with filters, user accounts and user creation.
+// Every account change goes through a confirmation dialog, and the server requires
+// `confirm: true` and audits it; the dialog is the UI half of that rule.
 // Admin only: initPage() hides the page for other roles, and the server enforces it on every
 // /api/admin call anyway. All API data is shown with textContent (via el()).
 
@@ -10,12 +12,17 @@ import {
   auditTarget,
   cloneConfig,
   detailsText,
+  ROLE_DESCRIPTIONS,
+  ROLES,
   RULE_NAMES,
   ruleChanges,
   rulesUpdateBody,
   SEVERITIES,
+  USER_STATUS,
+  userActions,
   validateChangeNote,
   validateNewUser,
+  validatePasswordReset,
 } from "./admin-view.js";
 import { checkboxField, confirmDialog } from "./dialog.js";
 import { badge, clearMessage, el, formatDate, replace, showMessage } from "./dom.js";
@@ -234,6 +241,141 @@ function setUpAuditFilters() {
   document.getElementById("audit-more").addEventListener("click", () => loadAudit({ append: true }));
 }
 
+// --- user accounts --------------------------------------------------------------------------------------
+
+const accounts = { me: null };
+
+async function loadUsers() {
+  const tbody = document.getElementById("account-rows");
+  try {
+    const { items } = await api.get("/api/admin/users");
+    replace(tbody, items.map(userRow));
+  } catch (error) {
+    replace(tbody, emptyRow(5, friendlyMessage(error)));
+  }
+}
+
+const ACTION_LABELS = { enable: "Enable…", disable: "Disable…", role: "Change role…", password: "Reset password…" };
+
+function userRow(user) {
+  const status = USER_STATUS[user.status] || { label: user.status, kind: "neutral" };
+  const self = accounts.me && user.id === accounts.me.id;
+  const buttons = userActions(user, accounts.me).map((action) =>
+    el("button", {
+      type: "button",
+      class: "btn btn-secondary btn-small",
+      "aria-label": `${ACTION_LABELS[action].replace("…", "")} ${user.username}`,
+      onclick: (event) => ACTIONS[action](user, event.currentTarget),
+    }, ACTION_LABELS[action]));
+  return el(
+    "tr",
+    {},
+    el("th", { scope: "row" }, el("span", { class: "mono" }, user.username), self ? el("span", { class: "subtle" }, " (you)") : null),
+    el("td", {}, user.role),
+    el("td", {}, badge(status.label, status.kind)),
+    el("td", {}, formatDate(user.created_at)),
+    el("td", {}, el("div", { class: "button-row" }, buttons)),
+  );
+}
+
+async function accountChanged(text) {
+  showMessage(document.getElementById("accounts-message"), "success", text);
+  await Promise.all([loadUsers(), loadAudit()]);
+}
+
+function ackField(id, label) {
+  return checkboxField({ id, label });
+}
+
+const ACTIONS = {
+  async disable(user, opener) {
+    const ack = ackField("disable-confirm", `I understand that ${user.username} is signed out now and can't sign in until enabled again.`);
+    const done = await confirmDialog({
+      title: `Disable ${user.username}?`,
+      body: [el("p", {}, "The account can't sign in, and every open session ends at once. You can enable it again later."), ack.field],
+      confirmLabel: "Disable account",
+      danger: true,
+      returnFocus: opener,
+      isValid: () => ack.input.checked,
+      onConfirm: () => api.post(`/api/admin/users/${encodeURIComponent(user.id)}/disable`, { confirm: true }),
+    });
+    if (done) await accountChanged(`Disabled ${user.username}.`);
+  },
+
+  async enable(user, opener) {
+    const ack = ackField("enable-confirm", `I understand that ${user.username} can sign in again.`);
+    const why = user.status === "disabled" ? "It was disabled by an admin." : "It is locked after too many wrong passwords.";
+    const done = await confirmDialog({
+      title: `Enable ${user.username}?`,
+      body: [el("p", {}, why, " Enabling lets it sign in again with its current password."), ack.field],
+      confirmLabel: "Enable account",
+      returnFocus: opener,
+      isValid: () => ack.input.checked,
+      onConfirm: () => api.post(`/api/admin/users/${encodeURIComponent(user.id)}/enable`, { confirm: true }),
+    });
+    if (done) await accountChanged(`Enabled ${user.username}.`);
+  },
+
+  async role(user, opener) {
+    const select = el("select", { id: "role-new" },
+      ROLES.filter((r) => r !== user.role).map((r) => el("option", { value: r }, ROLE_DESCRIPTIONS[r])));
+    const ack = ackField("role-confirm", `I understand that ${user.username}'s permissions change on their next request.`);
+    const done = await confirmDialog({
+      title: `Change the role of ${user.username}?`,
+      body: [
+        el("p", {}, `Current role: ${ROLE_DESCRIPTIONS[user.role] || user.role}.`),
+        el("div", { class: "field" }, el("label", { for: "role-new" }, "New role"), select),
+        ack.field,
+      ],
+      confirmLabel: "Change role",
+      returnFocus: opener,
+      isValid: () => ack.input.checked,
+      onConfirm: () => api.post(`/api/admin/users/${encodeURIComponent(user.id)}/role`, { role: select.value, confirm: true }),
+    });
+    if (done) await accountChanged(`${user.username} is now ${done.role}.`);
+  },
+
+  async password(user, opener) {
+    const self = accounts.me && user.id === accounts.me.id;
+    const field = (id, label) => {
+      const input = el("input", { id, type: "password", autocomplete: "new-password", maxlength: "72", "aria-describedby": `${id}-error` });
+      const error = el("p", { id: `${id}-error`, class: "field-error", "aria-live": "polite" });
+      return { input, error, node: el("div", { class: "field" }, el("label", { for: id }, label), input, error) };
+    };
+    const pw = field("reset-password", "New password");
+    const again = field("reset-password-confirm", "Repeat new password");
+    const ack = ackField("reset-confirm", self
+      ? "I understand that I'll be signed out and must sign in with the new password."
+      : `I understand that ${user.username} is signed out now, and I'll give them the new password over a separate channel.`);
+    const check = () => {
+      const errors = validatePasswordReset({ password: pw.input.value, confirmPassword: again.input.value });
+      pw.error.textContent = pw.input.value ? errors.password || "" : "";
+      again.error.textContent = again.input.value ? errors.confirmPassword || "" : "";
+      return Object.keys(errors).length === 0;
+    };
+    const done = await confirmDialog({
+      title: `Reset the password of ${user.username}?`,
+      body: [
+        el("p", {}, "At least 12 characters. Every open session of the account ends.",
+          user.status === "disabled" ? " The account stays disabled." : ""),
+        pw.node, again.node, ack.field,
+      ],
+      confirmLabel: "Reset password",
+      danger: true,
+      returnFocus: opener,
+      isValid: () => check() && ack.input.checked,
+      onConfirm: () => api.post(`/api/admin/users/${encodeURIComponent(user.id)}/password`, { password: pw.input.value, confirm: true }),
+    });
+    pw.input.value = "";
+    again.input.value = "";
+    if (done && self) {
+      window.location.assign("index.html"); // our own sessions just ended
+    } else if (done) {
+      await accountChanged(`Reset the password of ${user.username}.`);
+    }
+  },
+};
+
 // --- create user ----------------------------------------------------------------------------------------
 
 const USER_FIELDS = { username: "new-username", password: "new-password", confirmPassword: "new-password-confirm", role: "new-role" };
@@ -268,21 +410,44 @@ function setUpUserForm() {
       invalid.focus();
       return;
     }
-    submit.disabled = true;
-    try {
-      const user = await api.post("/api/admin/users", { username: values.username, password: values.password, role: values.role, confirm: true });
+    // Creating an account (an admin above all) is high-impact: confirm what is about to happen.
+    const ack = checkboxField({
+      id: "create-confirm",
+      label: `I understand that ${values.username} will be able to sign in as ${values.role}.`,
+    });
+    let failure = null;
+    const user = await confirmDialog({
+      title: "Create this account?",
+      body: [
+        el("p", {}, "Username: ", el("strong", { class: "mono" }, values.username)),
+        el("p", {}, "Role: ", el("strong", {}, ROLE_DESCRIPTIONS[values.role])),
+        ack.field,
+      ],
+      confirmLabel: "Create account",
+      danger: values.role === "admin",
+      returnFocus: submit,
+      isValid: () => ack.input.checked,
+      onConfirm: async () => {
+        try {
+          return await api.post("/api/admin/users", { username: values.username, password: values.password, role: values.role, confirm: true });
+        } catch (error) {
+          if (error.code === "VALIDATION_ERROR" && /taken/i.test(error.serverMessage)) {
+            failure = error; // show it next to the field instead of in the dialog
+            return null;
+          }
+          throw error; // keeps the dialog open with the error
+        }
+      },
+    });
+    form.elements.password.value = "";
+    form.elements.confirmPassword.value = "";
+    if (failure) {
+      showMessage(message, "error", detailedMessage(failure), failure.code);
+      showUserErrors({ username: "That username is already taken." }).focus();
+    } else if (user && user !== true) {
       form.reset();
       showMessage(message, "success", `Created user ${user.username} with the ${user.role} role.`);
-      loadAudit();
-    } catch (error) {
-      showMessage(message, "error", detailedMessage(error), error.code);
-      if (error.code === "VALIDATION_ERROR" && /taken/i.test(error.serverMessage)) {
-        showUserErrors({ username: "That username is already taken." }).focus();
-      }
-    } finally {
-      form.elements.password.value = "";
-      form.elements.confirmPassword.value = "";
-      submit.disabled = false;
+      await Promise.all([loadUsers(), loadAudit()]);
     }
   });
 }
@@ -294,10 +459,11 @@ async function main() {
   if (!user) {
     return;
   }
+  accounts.me = user;
   setUpRulesForm();
   setUpAuditFilters();
   setUpUserForm();
-  await Promise.all([loadRules(), loadAudit()]);
+  await Promise.all([loadRules(), loadAudit(), loadUsers()]);
 }
 
 main();

@@ -58,9 +58,37 @@ test("auditQuery keeps only valid filters", () => {
 });
 
 test("audit actions match the contract list", () => {
-  assert.equal(view.AUDIT_ACTIONS.length, 14);
+  assert.equal(view.AUDIT_ACTIONS.length, 18);
   assert.ok(view.AUDIT_ACTIONS.includes("report.export"));
   assert.ok(view.AUDIT_ACTIONS.includes("ratelimit.hit"));
+  for (const action of ["user.disable", "user.enable", "user.role_change", "user.password_reset"]) {
+    assert.ok(view.AUDIT_ACTIONS.includes(action), action);
+  }
+});
+
+test("userActions mirrors the server's account rules", () => {
+  const me = { id: "me" };
+  const other = (status) => ({ id: "u1", status });
+  assert.deepEqual(view.userActions(other("active"), me), ["disable", "role", "password"]);
+  assert.deepEqual(view.userActions(other("locked"), me), ["enable", "disable", "role", "password"]);
+  assert.deepEqual(view.userActions(other("disabled"), me), ["enable", "role", "password"]);
+  // Your own account: only a password reset (the server refuses disabling or demoting yourself).
+  assert.deepEqual(view.userActions({ id: "me", status: "active" }, me), ["password"]);
+});
+
+test("every user status has a label and an existing badge style", () => {
+  for (const status of ["active", "locked", "disabled"]) {
+    assert.ok(view.USER_STATUS[status].label);
+    assert.ok(["completed", "neutral", "failed"].includes(view.USER_STATUS[status].kind));
+  }
+  assert.deepEqual(Object.keys(view.ROLE_DESCRIPTIONS).sort(), [...view.ROLES].sort());
+});
+
+test("validatePasswordReset uses the same password policy", () => {
+  assert.deepEqual(view.validatePasswordReset({ password: "a-long-password!", confirmPassword: "a-long-password!" }), {});
+  assert.ok(view.validatePasswordReset({ password: "short", confirmPassword: "short" }).password);
+  assert.ok(view.validatePasswordReset({ password: "a-long-password!", confirmPassword: "different-one!!" }).confirmPassword);
+  assert.deepEqual(Object.keys(view.validatePasswordReset({ password: "", confirmPassword: "" })), ["password"]);
 });
 
 test("audit actor, target and details formatting", () => {

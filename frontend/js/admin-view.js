@@ -8,8 +8,44 @@ export const AUDIT_OUTCOMES = ["success", "denied", "error"];
 export const AUDIT_ACTIONS = [
   "login.success", "login.failure", "logout", "scan.submit", "scan.rejected", "scan.completed",
   "scan.failed", "finding.suppress", "finding.unsuppress", "report.export", "config.change",
-  "user.create", "access.denied", "ratelimit.hit",
+  "user.create", "user.disable", "user.enable", "user.role_change", "user.password_reset",
+  "access.denied", "ratelimit.hit",
 ];
+
+export const USER_STATUS = {
+  // `kind` reuses the scan-status badge styles (contrast already checked in tests/test_frontend_css.py)
+  active: { label: "Active", kind: "completed" },
+  locked: { label: "Locked (wrong passwords)", kind: "neutral" },
+  disabled: { label: "Disabled", kind: "failed" },
+};
+
+export const ROLE_DESCRIPTIONS = {
+  viewer: "Viewer: read-only",
+  analyst: "Analyst: upload, suppress, export",
+  admin: "Admin: everything, including this page",
+};
+
+/**
+ * Buttons a user row offers, mirroring the server's rules: no Disable or Change role on your own
+ * account (the server refuses both); Enable only when there is something to lift.
+ */
+export function userActions(user, me) {
+  const self = Boolean(me) && user.id === me.id;
+  const actions = [];
+  if (user.status === "disabled" || user.status === "locked") actions.push("enable");
+  if (!self && user.status !== "disabled") actions.push("disable");
+  if (!self) actions.push("role");
+  actions.push("password");
+  return actions;
+}
+
+/** Early feedback for a password reset; the server applies the same policy. */
+export function validatePasswordReset({ password, confirmPassword }) {
+  const errors = validateNewUser({ username: "placeholder", password, confirmPassword, role: "viewer" });
+  delete errors.username;
+  delete errors.role;
+  return errors;
+}
 export const AUDIT_LIMITS = [25, 50, 100, 200];
 
 // Display names (from docs/contracts.md); the API identifies rules by id only.

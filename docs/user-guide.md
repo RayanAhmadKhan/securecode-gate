@@ -189,6 +189,6 @@ doesn't get round it: the request is refused with `FORBIDDEN` and recorded in th
 | `NO_SUPPORTED_FILES` | The ZIP has no Python or JavaScript files to scan. | Check you zipped the right folder. |
 | `RATE_LIMITED` | Too many attempts. Please wait a moment and try again. | Up to 10 uploads and 30 exports a minute; wait a minute. |
 | `AUTH_REQUIRED` | Your session has ended. Please sign in again. | Sign in again. |
-| `ACCOUNT_LOCKED` | This account is temporarily locked… | Wait 15 minutes, or ask an admin. |
+| `ACCOUNT_LOCKED` | This account is locked. Try again later, or ask an administrator. | After 5 wrong passwords it unlocks by itself in 15 minutes. If it is still locked after that, an admin has disabled it: ask an admin. |
 | `FORBIDDEN` | You don't have permission to do that. | Your role can't do this; ask an admin. |
 | `INTERNAL_ERROR` | Something went wrong on the server. Please try again later. | Try again; if it keeps happening, tell an admin (the server log has the details). |

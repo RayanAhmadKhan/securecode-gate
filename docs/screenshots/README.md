@@ -53,3 +53,17 @@ with the demo project from `fixtures/demo/`. Used by the [user guide](../user-gu
 | 17 | [Upload needs an analyst account](guide-17-viewer-upload.png) | viewer | 12:30 |
 | 18 | [Server refuses the admin API: FORBIDDEN](guide-18-viewer-api-denied.png) | viewer | 12:30 |
 | 19 | [Audit log: the viewer's access.denied](guide-19-audit-denied.png) | admin | 12:30 |
+
+## Account management (`guide-20` to `guide-24`)
+
+Captured while checking the Admin → Users section in headless Edge: every change confirmed in a dialog,
+its effect checked with a separate client for the account, and the audit trail read back.
+Described in the [admin guide](../admin-guide.md#manage-accounts).
+
+| # | Screen |
+|---|---|
+| 20 | [Users: your own row offers only Reset password…](guide-20-users.png) |
+| 21 | [Create user: confirm the account and role](guide-21-create-confirm.png) |
+| 22 | [Disable dialog](guide-22-disable-dialog.png) |
+| 23 | [Reset password dialog](guide-23-reset-password.png) |
+| 24 | [Audit log: user.create, disable, enable, role_change, password_reset](guide-24-audit-user-changes.png) |
