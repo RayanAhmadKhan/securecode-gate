@@ -1,0 +1,29 @@
+{
+  "fixture": "fixtures/demo/shop-vulnerable/backend/maintenance.py",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "PY003",
+      "rule_name": "Shell command execution",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "demo/shop-vulnerable/backend/maintenance.py",
+      "line": 7,
+      "column": 4,
+      "end_line": 7,
+      "snippet": "subprocess.run(\"find /tmp/shop-cache -mtime +7 -delete\", shell=True, check=False)",
+      "severity": "high",
+      "confidence": "low",
+      "message": "subprocess.run() runs a string literal through the system shell (shell=True); shell metacharacters in the value (; | && $()) let an attacker run extra commands.",
+      "recommendation": "Pass the command as a list without shell=True, e.g. subprocess.run([\"ping\", \"-c\", \"1\", host], check=True), and validate inputs against an allow-list.",
+      "cwe": "CWE-78",
+      "evidence": {
+        "call": "subprocess.run",
+        "shell": "shell=True",
+        "arg_kind": "literal",
+        "confidence_reason": "argument is a string literal"
+      },
+      "fingerprint": "5d803ac500edc59defabe774eeb3c83e95e79a5d5b583ff915b407f594c74168"
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "fixture": "fixtures/demo/shop-vulnerable/backend/app.py",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "PY002",
+      "rule_name": "SQL built from strings",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "demo/shop-vulnerable/backend/app.py",
+      "line": 20,
+      "column": 4,
+      "end_line": 20,
+      "snippet": "cur.execute(\"SELECT id, name, price FROM products WHERE name LIKE '%\" + q + \"%'\")",
+      "severity": "high",
+      "confidence": "high",
+      "message": "execute() receives a string built by concatenation containing request.args as the SQL query; values joined into the query text can change its meaning (SQL injection).",
+      "recommendation": "Use a parameterized query and pass values separately, e.g. cursor.execute(\"SELECT * FROM users WHERE id = ?\", (user_id,)). Never build SQL with +, %, .format or f-strings.",
+      "cwe": "CWE-89",
+      "evidence": {
+        "call": "execute",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation; it includes data from request.args",
+        "source": "request.args",
+        "sql_keywords": true
+      },
+      "fingerprint": "ae825c660617731b5f35d1a5662c5b3f879068575caa9f6b8096e8b8e844ab51"
+    },
+    {
+      "rule_id": "PY001",
+      "rule_name": "Use of eval/exec/compile",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "demo/shop-vulnerable/backend/app.py",
+      "line": 27,
+      "column": 25,
+      "end_line": 27,
+      "snippet": "return jsonify(total=eval(request.args[\"expr\"]))",
+      "severity": "critical",
+      "confidence": "high",
+      "message": "eval() runs data from request.args as Python code; anyone who controls that value can execute arbitrary code on the server.",
+      "recommendation": "Never evaluate data as code. Use ast.literal_eval() for Python literals, json.loads() for data, or map allowed inputs to functions explicitly instead of eval/exec.",
+      "cwe": "CWE-95",
+      "evidence": {
+        "call": "eval",
+        "arg_kind": "untrusted_input",
+        "confidence_reason": "argument comes from request data, user input or command-line arguments",
+        "source": "request.args"
+      },
+      "fingerprint": "e250c6f9b3d32908e0a4318ecea23f248c8a577ed8ed3d9d16f330068c3c5f05"
+    },
+    {
+      "rule_id": "PY003",
+      "rule_name": "Shell command execution",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "demo/shop-vulnerable/backend/app.py",
+      "line": 33,
+      "column": 4,
+      "end_line": 33,
+      "snippet": "os.system(\"ping -c 1 \" + host)",
+      "severity": "high",
+      "confidence": "high",
+      "message": "os.system() runs a string built by concatenation containing request.args through the system shell (implicit); shell metacharacters in the value (; | && $()) let an attacker run extra commands.",
+      "recommendation": "Pass the command as a list without shell=True, e.g. subprocess.run([\"ping\", \"-c\", \"1\", host], check=True), and validate inputs against an allow-list.",
+      "cwe": "CWE-78",
+      "evidence": {
+        "call": "os.system",
+        "shell": "implicit",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation; it includes data from request.args",
+        "source": "request.args"
+      },
+      "fingerprint": "621e2a7dcaad7f41f0ee5514f6242ccfea85b8e19fae3c1e9f7620f5efccbfca"
+    },
+    {
+      "rule_id": "PY004",
+      "rule_name": "Unsafe deserialization",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "demo/shop-vulnerable/backend/app.py",
+      "line": 40,
+      "column": 12,
+      "end_line": 40,
+      "snippet": "items = pickle.loads(base64.b64decode(saved))",
+      "severity": "high",
+      "confidence": "high",
+      "message": "pickle.loads() deserializes data from request.cookies; a crafted payload can run arbitrary code while it is being loaded.",
+      "recommendation": "Never load pickle/marshal data from an untrusted source; use JSON for data exchange. For YAML use yaml.safe_load() or yaml.load(data, Loader=yaml.SafeLoader).",
+      "cwe": "CWE-502",
+      "evidence": {
+        "call": "pickle.loads",
+        "arg_kind": "untrusted_input",
+        "confidence_reason": "argument comes from request data, user input or command-line arguments",
+        "source": "request.cookies"
+      },
+      "fingerprint": "a46bbef234317147e21b4dc47317fe4abd3bcbec1ccfb35c050a2ab1ca6c4525"
+    }
+  ]
+}

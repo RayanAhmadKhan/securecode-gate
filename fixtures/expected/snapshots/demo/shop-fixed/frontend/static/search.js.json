@@ -1,0 +1,5 @@
+{
+  "fixture": "fixtures/demo/shop-fixed/frontend/static/search.js",
+  "rule_config": "default",
+  "findings": []
+}

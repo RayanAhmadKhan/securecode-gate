@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "fixtures"
 EXPECTED = FIXTURES / "expected"
 SNAPSHOTS = EXPECTED / "snapshots"
-CATEGORIES = ("vulnerable", "safe", "limitations")
+CATEGORIES = ("vulnerable", "safe", "limitations", "demo")  # demo: docs/demo-script.md depends on it
 FIXTURE_FILES = sorted(
     path.relative_to(FIXTURES).as_posix()
     for category in CATEGORIES
