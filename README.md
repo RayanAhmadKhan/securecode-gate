@@ -12,6 +12,8 @@ The API, data model and error codes are defined in [docs/contracts.md](docs/cont
 
 Full guides: [setup guide](docs/setup-guide.md) (fresh laptop, VS Code, tests, reset, crash
 recovery) and [admin guide](docs/admin-guide.md) (users, roles, rules, audit log, incident response).
+What each rule detects, with examples: [rules](docs/rules.md); what the scanner can't do and how to
+use it responsibly: [limitations and ethics](docs/limitations-and-ethics.md).
 The quick start below is the short version.
 
 ## Requirements
