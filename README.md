@@ -9,6 +9,9 @@ Pipeline: **FR-1** upload → **FR-2** parser rules → **FR-3** scoring → **F
 **FR-5** suppression → **FR-6** SARIF/JSON report.
 
 The API, data model and error codes are defined in [docs/contracts.md](docs/contracts.md).
+The [final report](docs/report.md) summarises the design, security controls, evaluation and test
+results of v1.0, with links to the evidence; [release-check.md](docs/release-check.md) records the
+release verification.
 
 Full guides: [setup guide](docs/setup-guide.md) (fresh laptop, VS Code, tests, reset, crash
 recovery) and [admin guide](docs/admin-guide.md) (users, roles, rules, audit log, incident response).
