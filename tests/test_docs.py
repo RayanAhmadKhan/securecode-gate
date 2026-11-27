@@ -9,7 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
-CITING_DOCS = ["threat-model.md", "test-plan.md"]
+CITING_DOCS = ["threat-model.md", "test-plan.md", "report.md"]
 REFERENCE = re.compile(r"(tests/[\w/]+\.py)::(\w+)(?:\[[^\]]*\])?")
 
 

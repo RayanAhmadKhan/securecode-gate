@@ -5,24 +5,27 @@ integration walkthrough of the whole demo flow.
 
 | | |
 |---|---|
-| Code tested | `main` at `b06ee60` (after the integration PRs #19, #21 and #22) with this branch merged |
+| Code tested | v1.0: `main` at `06327ec` (all PRs up to #26) with the final-report branch |
 | Local run | Windows 11, Python 3.12.10, Node 24.18.0 |
-| CI | GitHub Actions, Ubuntu, Python 3.11: green on `main` and on every integration PR |
-| Date | 2026-11-25 |
+| CI | GitHub Actions, Ubuntu, Python 3.11: green on `main` and on every PR |
+| Date | 2026-11-27 |
 
 ## Summary
 
-- **Every test-plan row passes: 49 of 49 (100 %, target ≥ 80 %).** Each row is checked against the
-  pytest results of the tests it cites; the table at the end is generated from that run.
-- **Full suite:** 939 passed, 1 skipped, 0 failed, 95 % line coverage of `backend/` (CI fails below
-  70 %). The skipped test creates a symlink, which Windows does not allow without admin rights; it runs
-  and passes on CI (Linux).
+- **Every test-plan row passes: 52 of 52 (100 %, target ≥ 80 %).** Each row is checked against the
+  pytest results of the tests it cites; the table at the end is generated from that run. TF.18–TF.20
+  were added for crash cleanup, the checked rules page and the demo.
+- **Full suite:** 1007 passed, 2 skipped, 0 failed; 97.0 % line and 90.4 % branch coverage of
+  `backend/` (CI fails below 70 %). The 2 skipped tests create symlinks, which Windows does not allow
+  without admin rights; they run and pass on CI (Linux).
+- **Release check:** a fresh clone set up by following the setup guide passed every test (1003 on
+  `06327ec`), reproduced the evaluation, and ran the whole demo in a browser
+  ([release-check.md](release-check.md)).
 - **Engine evaluation** ([evaluation.md](evaluation.md), from `scripts/run_eval.py`): core set 74 TP,
   0 FP, 0 FN (precision and recall 1.00 for every rule); full set including the documented limitations,
-  precision 0.96 and recall 0.91; about 2 ms mean per file. A rerun on `b06ee60` gave exactly the same
-  detection numbers, so the engine robustness changes (#21) did not change any finding.
-- **No open issues.** The two raised during integration, #18 (rule config error wording) and #20
-  (labels for the new skip reasons), were fixed and closed by #21 and #22.
+  precision 0.96 and recall 0.91; about 2 ms mean per file.
+- **No open issues.** The two raised during integration, #18 and #20, were fixed and closed by #21 and
+  #22.
 
 ## Integration walkthrough
 
@@ -60,7 +63,9 @@ All fixed and merged; each is covered by a test-plan row.
 | Focus rings were 2.1:1 against the page (WCAG needs 3:1) | Dawood (frontend) | #22 | TF.17 |
 | Pages with tables were 657–885 px wide on a 375 px phone | Dawood (frontend) | #22 | TF.17 |
 | No labels for the new `too_large`, `timeout` and `scan_timeout` skip reasons (#20) | Dawood (frontend) | #22 | TF.17 |
-| Nothing checked that the tests the plan cites still exist; T4.5 was listed out of order | Ghulam (tests/docs) | this PR | all rows (`tests/test_test_results.py`) |
+| Nothing checked that the tests the plan cites still exist; T4.5 was listed out of order | Ghulam (tests/docs) | #23 | all rows (`tests/test_test_results.py`) |
+| Uploaded source code stayed on disk after a server crash (found verifying the setup guide) | Rayan (upload) | #24 | TF.18 |
+| Demo ZIPs were not byte-identical across Python builds (found in review of #26) | Dawood (demo) | #26 | TF.20 |
 
 ## Results by test-plan row
 
@@ -80,9 +85,9 @@ as "No test found".
 
 | | Result |
 |---|---|
-| Test-plan rows passing | **49 / 49 (100%)**, target ≥ 80% |
+| Test-plan rows passing | **52 / 52 (100%)**, target ≥ 80% |
 | Rows failing / no test found / skipped | 0 / 0 / 0 |
-| pytest test cases | 940: 939 passed, 0 failed, 1 skipped |
+| pytest test cases | 1009: 1007 passed, 0 failed, 2 skipped |
 
 
 ### T1 — Seeded vulnerabilities are detected
@@ -111,7 +116,7 @@ as "No test found".
 |---|---|---|---|---|
 | T3.1 | Same directory scanned twice | ✅ Pass | 1/1 passed | [`test_engine_core.py::test_fingerprints_identical_across_rescans`](../tests/test_engine_core.py) |
 | T3.2 | Code moved down/indented | ✅ Pass | 1/1 passed | [`test_engine_core.py::test_fingerprint_stable_when_code_moves`](../tests/test_engine_core.py) |
-| T3.3 | One scan of `fixtures/` (vulnerable, safe, limitations; default config) vs committed snapshots | ✅ Pass | 47/47 passed | [`test_t3_regression.py`](../tests/test_t3_regression.py) |
+| T3.3 | One scan of `fixtures/` (vulnerable, safe, limitations; default config) vs committed snapshots | ✅ Pass | 61/61 passed | [`test_t3_regression.py`](../tests/test_t3_regression.py) |
 
 ### T4 — Size limits
 
@@ -163,5 +168,8 @@ as "No test found".
 | TF.15 | Every `/api` route's real dependency tree compared with the role table in `docs/contracts.md`; 4 report … | ✅ Pass | 19/19 passed | [`test_api_security_review.py`](../tests/test_api_security_review.py) |
 | TF.16 | Hostile source files: over 1 MB, deep nesting, 100 KB member and `+` chains, UTF-16, Latin-1, NUL bytes, form … | ✅ Pass | 39/39 passed | [`test_engine_robustness.py`](../tests/test_engine_robustness.py) |
 | TF.17 | Every screen at 1280 px and 375 px in a real browser (Edge): headings, accessible names, contrast, Tab order … | ✅ Pass | 23/23 passed | [`test_frontend_css.py`](../tests/test_frontend_css.py)<br>[`test_frontend_js.py::test_js_behaviour[scan-view.test.mjs]`](../tests/test_frontend_js.py) |
+| TF.18 | Server killed mid-scan, then restarted | ✅ Pass | 4/5 passed, 1 skipped | [`test_recovery.py`](../tests/test_recovery.py)<br>[`test_admin_api.py::test_startup_marks_interrupted_scans_failed`](../tests/test_admin_api.py) |
+| TF.19 | Every example in `docs/rules.md` (36 code blocks) scanned with the engine; the rule table, the known … | ✅ Pass | 42/42 passed | [`test_rules_doc.py`](../tests/test_rules_doc.py) |
+| TF.20 | The demo in `docs/demo-script.md` through the API: safe ZIP, vulnerable ZIP, malicious ZIP, history, … | ✅ Pass | 5/5 passed | [`test_demo_flow.py`](../tests/test_demo_flow.py) |
 
 <!-- GENERATED: end -->
