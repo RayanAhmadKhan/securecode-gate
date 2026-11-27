@@ -11,9 +11,11 @@ Usage (from the project root):
 | shop-malicious.zip | shop-vulnerable + an entry `../../../etc/cron.d/shop-update` | rejected, ZIP_PATH_TRAVERSAL |
 
 The ZIPs are generated, never committed (fixtures/demo/*.zip is git-ignored), like the malicious
-test ZIPs. They are deterministic (fixed timestamps, sorted entries), so every laptop builds
-byte-identical files with the same SHA-256. Nothing in them is ever executed; the malicious
-entry's content is a harmless comment.
+test ZIPs. They are deterministic (fixed timestamps, sorted entries, "\n" line endings, entries
+stored uncompressed), so every laptop builds byte-identical files with the same SHA-256. Entries
+are stored rather than deflated because deflate output depends on the zlib build, which differs
+between Python installations; stored, the ZIPs are still only about 5 KB. Nothing in them is ever
+executed; the malicious entry's content is a harmless comment.
 """
 from __future__ import annotations
 
@@ -32,7 +34,7 @@ TRAVERSAL_CONTENT = b"# would run every minute if it were extracted outside the 
 
 def _add(zf: zipfile.ZipFile, name: str, data: bytes) -> None:
     info = zipfile.ZipInfo(name, date_time=FIXED_TIME)
-    info.compress_type = zipfile.ZIP_DEFLATED
+    info.compress_type = zipfile.ZIP_STORED  # deflate output varies between zlib builds
     info.external_attr = 0o644 << 16
     zf.writestr(info, data)
 
