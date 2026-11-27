@@ -35,6 +35,11 @@ def _sign_in(app, username: str, password: str = TEST_PASSWORD) -> tuple[TestCli
     return client, response.status_code
 
 
+def _sign_in_body(app, username: str, password: str = TEST_PASSWORD) -> tuple[int, dict]:
+    response = TestClient(app).post("/api/auth/login", json={"username": username, "password": password})
+    return response.status_code, response.json()
+
+
 @pytest.fixture
 def admin(client, login_as):
     login_as("admin")
@@ -82,6 +87,10 @@ def test_disable_signs_the_user_out_and_blocks_sign_in(app, admin, db, maria) ->
     assert _sign_in(app, "maria")[1] == 423  # right password: locked
     assert _sign_in(app, "maria", "wrong-password-123")[1] == 401  # wrong password: no hint
     assert users_repo.get_by_id(db, maria.id).is_disabled  # and failed tries don't lift it
+    _, body = _sign_in_body(app, "maria")
+    assert body["error"] == {"code": "ACCOUNT_LOCKED",
+                             "message": "This account is locked. Try again later, or ask an administrator."}
+    assert "temporarily" not in json.dumps(body)  # a disabled account doesn't unlock by waiting
 
     [event] = _audit(db, "user.disable")
     assert event["actor_role"] == "admin" and event["target_id"] == maria.id

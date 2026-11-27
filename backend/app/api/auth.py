@@ -96,7 +96,9 @@ def login(
     if user.is_locked(now):
         fail("account_locked")
         if password_ok:
-            raise ApiError(423, ErrorCode.ACCOUNT_LOCKED, "Account temporarily locked. Try again later.")
+            # True for a lockout after wrong passwords and for an admin-disabled account alike,
+            # without saying which (still only shown to someone with the correct password).
+            raise ApiError(423, ErrorCode.ACCOUNT_LOCKED, "This account is locked. Try again later, or ask an administrator.")
         raise _invalid_credentials()
 
     if not password_ok:
