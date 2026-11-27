@@ -10,6 +10,10 @@ Pipeline: **FR-1** upload → **FR-2** parser rules → **FR-3** scoring → **F
 
 The API, data model and error codes are defined in [docs/contracts.md](docs/contracts.md).
 
+Full guides: [setup guide](docs/setup-guide.md) (fresh laptop, VS Code, tests, reset, crash
+recovery) and [admin guide](docs/admin-guide.md) (users, roles, rules, audit log, incident response).
+The quick start below is the short version.
+
 ## Requirements
 - Python 3.11 or newer
 - Git
