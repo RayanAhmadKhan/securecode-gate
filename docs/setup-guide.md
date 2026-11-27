@@ -129,8 +129,11 @@ demo.
 with `Stopping reloader process`. Don't end it from Task Manager: with `--reload`, killing only the
 first process leaves the worker running in the background (found while writing this guide).
 
-Run one server per database. On startup the server treats every unfinished scan as interrupted
-(section 9), so two servers sharing one `data/securecode_gate.db` would undo each other's work.
+Run **one server process** per database: don't use uvicorn's `--workers` option, and don't start a
+second server on the same `data/securecode_gate.db`. On startup, every server process treats
+unfinished scans as interrupted and deletes their upload folders (section 9). So a second process,
+or a worker that uvicorn restarts, would fail another process's running scans (checked: with
+`--workers 2`, each worker runs that startup).
 
 ## 7. Run the tests
 
