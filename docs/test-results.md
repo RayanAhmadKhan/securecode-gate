@@ -5,22 +5,23 @@ integration walkthrough of the whole demo flow.
 
 | | |
 |---|---|
-| Code tested | v1.0: `main` at `06327ec` (all PRs up to #26) with the final-report branch |
+| Code tested | v1.1: `main` at `d00277e` (all PRs up to #29) with the v1.1 documentation branch |
 | Local run | Windows 11, Python 3.12.10, Node 24.18.0 |
 | CI | GitHub Actions, Ubuntu, Python 3.11: green on `main` and on every PR |
 | Date | 2026-11-27 |
 
 ## Summary
 
-- **Every test-plan row passes: 52 of 52 (100 %, target ≥ 80 %).** Each row is checked against the
-  pytest results of the tests it cites; the table at the end is generated from that run. TF.18–TF.20
-  were added for crash cleanup, the checked rules page and the demo.
-- **Full suite:** 1007 passed, 2 skipped, 0 failed; 97.0 % line and 90.4 % branch coverage of
+- **Every test-plan row passes: 53 of 53 (100 %, target ≥ 80 %).** Each row is checked against the
+  pytest results of the tests it cites; the table at the end is generated from that run.
+  - TF.18–TF.20 were added for crash cleanup, the checked rules page and the demo.
+  - TF.21 covers the admin account management added in v1.1.
+- **Full suite:** 1044 passed, 2 skipped, 0 failed; 97.1 % line and 90.4 % branch coverage of
   `backend/` (CI fails below 70 %). The 2 skipped tests create symlinks, which Windows does not allow
   without admin rights; they run and pass on CI (Linux).
-- **Release check:** a fresh clone set up by following the setup guide passed every test (1003 on
-  `06327ec`), reproduced the evaluation, and ran the whole demo in a browser
-  ([release-check.md](release-check.md)).
+- **Release checks:** v1.0 and v1.1 each passed in a fresh clone set up by following the setup guide:
+  every test, the evaluation reproduced, and the whole demo in a browser. v1.1 also checked the new
+  account management in a browser ([release-check.md](release-check.md)).
 - **Engine evaluation** ([evaluation.md](evaluation.md), from `scripts/run_eval.py`): core set 74 TP,
   0 FP, 0 FN (precision and recall 1.00 for every rule); full set including the documented limitations,
   precision 0.96 and recall 0.91; about 2 ms mean per file.
@@ -66,6 +67,8 @@ All fixed and merged; each is covered by a test-plan row.
 | Nothing checked that the tests the plan cites still exist; T4.5 was listed out of order | Ghulam (tests/docs) | #23 | all rows (`tests/test_test_results.py`) |
 | Uploaded source code stayed on disk after a server crash (found verifying the setup guide) | Rayan (upload) | #24 | TF.18 |
 | Demo ZIPs were not byte-identical across Python builds (found in review of #26) | Dawood (demo) | #26 | TF.20 |
+| Creating an admin needed no confirmation; account changes were only possible through unaudited database commands (found checking the project against the brief) | Rayan (API), Dawood (UI) | #28, #29 | TF.21 |
+| The locked-account message said "temporarily", untrue for a disabled account (found in review of #28 and #29) | Rayan (API), Dawood (UI) | #28, #29 | TF.21 |
 
 ## Results by test-plan row
 
@@ -85,9 +88,9 @@ as "No test found".
 
 | | Result |
 |---|---|
-| Test-plan rows passing | **52 / 52 (100%)**, target ≥ 80% |
+| Test-plan rows passing | **53 / 53 (100%)**, target ≥ 80% |
 | Rows failing / no test found / skipped | 0 / 0 / 0 |
-| pytest test cases | 1009: 1007 passed, 0 failed, 2 skipped |
+| pytest test cases | 1046: 1044 passed, 0 failed, 2 skipped |
 
 
 ### T1 — Seeded vulnerabilities are detected
@@ -165,11 +168,12 @@ as "No test found".
 | TF.12 | Admin changes JS002 high → medium → disabled; the same ZIP is scanned after each change (PY003 as an … | ✅ Pass | 5/5 passed | [`test_config_traceability.py`](../tests/test_config_traceability.py)<br>[`test_admin_api.py::test_config_change_applies_to_the_next_scan`](../tests/test_admin_api.py)<br>[`test_admin_api.py::test_put_creates_a_new_version_with_diff`](../tests/test_admin_api.py) |
 | TF.13 | Frontend renders attacker-controlled snippet text | ✅ Pass | 18/18 passed | [`test_frontend.py::test_js_never_turns_data_into_html`](../tests/test_frontend.py)<br>[`test_frontend.py::test_markup_is_csp_compatible`](../tests/test_frontend.py) |
 | TF.14 | Oversized input: 3 MB login body, suppression reason of 501 vs 500 characters, change note of 501, a config … | ✅ Pass | 11/11 passed | [`test_tfinal.py::test_huge_login_body_is_rejected_and_not_echoed`](../tests/test_tfinal.py)<br>[`test_tfinal.py::test_suppression_reason_length_boundary`](../tests/test_tfinal.py)<br>[`test_tfinal.py::test_oversized_admin_input_is_rejected`](../tests/test_tfinal.py)<br>[`test_tfinal.py::test_oversized_query_strings_are_rejected`](../tests/test_tfinal.py) |
-| TF.15 | Every `/api` route's real dependency tree compared with the role table in `docs/contracts.md`; 4 report … | ✅ Pass | 19/19 passed | [`test_api_security_review.py`](../tests/test_api_security_review.py) |
+| TF.15 | Every `/api` route's real dependency tree compared with the role table in `docs/contracts.md`; 4 report … | ✅ Pass | 24/24 passed | [`test_api_security_review.py`](../tests/test_api_security_review.py) |
 | TF.16 | Hostile source files: over 1 MB, deep nesting, 100 KB member and `+` chains, UTF-16, Latin-1, NUL bytes, form … | ✅ Pass | 39/39 passed | [`test_engine_robustness.py`](../tests/test_engine_robustness.py) |
 | TF.17 | Every screen at 1280 px and 375 px in a real browser (Edge): headings, accessible names, contrast, Tab order … | ✅ Pass | 23/23 passed | [`test_frontend_css.py`](../tests/test_frontend_css.py)<br>[`test_frontend_js.py::test_js_behaviour[scan-view.test.mjs]`](../tests/test_frontend_js.py) |
 | TF.18 | Server killed mid-scan, then restarted | ✅ Pass | 4/5 passed, 1 skipped | [`test_recovery.py`](../tests/test_recovery.py)<br>[`test_admin_api.py::test_startup_marks_interrupted_scans_failed`](../tests/test_admin_api.py) |
 | TF.19 | Every example in `docs/rules.md` (36 code blocks) scanned with the engine; the rule table, the known … | ✅ Pass | 42/42 passed | [`test_rules_doc.py`](../tests/test_rules_doc.py) |
 | TF.20 | The demo in `docs/demo-script.md` through the API: safe ZIP, vulnerable ZIP, malicious ZIP, history, … | ✅ Pass | 5/5 passed | [`test_demo_flow.py`](../tests/test_demo_flow.py) |
+| TF.21 | Admin account management: create without/with confirmation; disable, enable, role change and password reset … | ✅ Pass | 52/52 passed | [`test_user_admin.py`](../tests/test_user_admin.py)<br>[`test_api_security_review.py::test_route_has_the_contract_guard`](../tests/test_api_security_review.py)<br>[`test_frontend_js.py::test_js_behaviour[admin-view.test.mjs]`](../tests/test_frontend_js.py) |
 
 <!-- GENERATED: end -->

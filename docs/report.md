@@ -1,4 +1,4 @@
-# SecureCode Gate — Final Report (v1.0)
+# SecureCode Gate — Final Report (v1.1)
 
 Application Security course, Class 1 Group 2: Rayan Ahmad Khan, Ikhlas Ahmad, Dawood Shahzad and
 Ghulam Dastgir. Owner: Ghulam Dastgir. Date: 2026-11-27.
@@ -15,13 +15,13 @@ evidence and fix. It works without running the uploaded code and without keeping
 
 | Result | Value | Evidence |
 |---|---|---|
-| Test-plan rows passing (T1–T5, T-final) | **52 / 52** | [test-results.md](test-results.md) |
-| Automated tests | **1003 passed, 2 skipped** on `06327ec`, 1007 with this report's own checks (the skips are symlink tests; they run on Linux CI) | [release check §1](release-check.md#1-setup-and-tests); [test-results.md](test-results.md) |
-| Line / branch coverage of `backend/` | **97.0 % / 90.4 %** (95 % combined; CI gate 70 %) | [§8.3](#83-test-coverage) |
+| Test-plan rows passing (T1–T5, T-final) | **53 / 53** | [test-results.md](test-results.md) |
+| Automated tests | **1044 passed, 2 skipped** on v1.1 (`d00277e`); the skips are symlink tests that run on Linux CI | [release check, v1.1](release-check.md#v11-release-check); [test-results.md](test-results.md) |
+| Line / branch coverage of `backend/` | **97.1 % / 90.4 %** (95 % combined; CI gate 70 %) | [§8.3](#83-test-coverage) |
 | Detection on the labelled fixtures | precision **1.00**, recall **1.00** (core); **0.96 / 0.91** with the documented limitations | [evaluation.md](evaluation.md) |
 | Scan latency | **2.0 ms** mean, 3.8 ms p95 per file | [evaluation.md](evaluation.md#scan-latency-per-file) |
-| Threats in the threat model | **18 / 18** implemented, each with a test | [threat-model.md](threat-model.md) |
-| Release check (fresh clone, setup guide, all tests, live demo) | **passed** | [release-check.md](release-check.md) |
+| Threats in the threat model | **19 / 19** implemented, each with a test | [threat-model.md](threat-model.md) |
+| Release checks, v1.0 and v1.1 (fresh clone, setup guide, all tests, live demo) | **passed** | [release-check.md](release-check.md) |
 
 ## 1. The problem
 
@@ -188,18 +188,19 @@ The database itself enforces the rules that matter most, not just the code:
 | Sessions | 32-byte random token in an HttpOnly, SameSite=Strict cookie; 30 min idle / 8 h absolute; rotated on login | `tests/test_auth_api.py::test_idle_expired_session_rejected`, `tests/test_auth_api.py::test_absolute_expired_session_rejected`, `tests/test_auth_api.py::test_relogin_rotates_session` |
 | CSRF | Per-session token required on every POST/PUT/PATCH/DELETE, checked centrally | `tests/test_auth_api.py::test_csrf_checked_on_protected_post_routes` |
 | Authorisation | Server-side `require_role` on every route, generic 403 that never reveals whether a record exists, audited | `tests/test_auth_api.py::test_role_matrix`, `tests/test_tfinal.py::test_wrong_role_gets_generic_403_audited_and_nothing_changes`; screenshot [viewer refused](screenshots/guide-18-viewer-api-denied.png) and [logged](screenshots/guide-19-audit-denied.png) |
+| Account management | Creating an account and every change (disable, enable, role, password) need confirmation and are audited as `user.*`; disabling or a password reset ends the account's sessions at once; no self-disable or self-demotion; the last admin stays | `tests/test_user_admin.py::test_disable_signs_the_user_out_and_blocks_sign_in`, `tests/test_user_admin.py::test_every_change_needs_confirmation_and_csrf`, `tests/test_user_admin.py::test_the_last_enabled_admin_cannot_be_removed`; screenshots [confirm](screenshots/guide-21-create-confirm.png), [disable](screenshots/guide-22-disable-dialog.png), [audited](screenshots/guide-24-audit-user-changes.png) |
 | Upload safety | Magic bytes, 10 MB / 50 MB / 2,000 entries / 100:1 ratio, no `..`, absolute paths, drive letters or symlinks; body read only after auth | `tests/test_t5_malicious.py::test_malicious_upload_rejected_with_stable_code`, `tests/test_t4_size_limits.py::test_zip_one_byte_over_size_limit_is_rejected`, `tests/test_scans_api.py::test_auth_runs_before_the_body_is_read` |
 | Engine safety | Parse only; files over 1 MB skipped; 10 s per file and 120 s per scan; one bad file never stops the scan | `tests/test_engine_core.py::test_scanning_does_not_execute_code`, `tests/test_engine_robustness.py::test_the_whole_scan_has_a_budget_and_keeps_earlier_findings` |
 | Rate limits | 10 uploads and 30 exports per minute per user | `tests/test_scans_api.py::test_upload_rate_limit_per_user`, `tests/test_api_security_review.py::test_report_export_is_rate_limited_per_user_and_audited` |
 | Secrets and errors | Snippets redacted before storage and again in reports; no stack traces; validation never echoes values | `tests/test_reports.py::test_reports_redact_snippets_again`, `tests/test_smoke.py::test_unhandled_exception_returns_generic_error_without_details`, `tests/test_tfinal.py::test_malformed_json_is_rejected_without_side_effects` |
 | Browser | CSP `default-src 'self'`, `frame-ancestors 'none'`, `nosniff`, `no-store` on the API; DOM built with `textContent` only | `tests/test_smoke.py::test_security_headers_on_every_response`, `tests/test_frontend.py::test_js_never_turns_data_into_html` |
-| Audit | 14 action types; append-only; no passwords, tokens or secrets in details | `tests/test_repositories.py::test_audit_redacts_sensitive_keys_at_any_depth`, `tests/test_api_security_review.py::test_no_response_or_audit_entry_leaks_credentials` |
+| Audit | 18 action types; append-only; no passwords, tokens or secrets in details | `tests/test_repositories.py::test_audit_redacts_sensitive_keys_at_any_depth`, `tests/test_api_security_review.py::test_no_response_or_audit_entry_leaks_credentials` |
 | Our own code | No SQL built at runtime, no `eval`/`shell=True`/`pickle`; the scanner finds nothing high or critical in its own code at the strictest settings | `tests/test_sql_literals.py::test_backend_sql_is_never_built_at_runtime`, `tests/test_self_scan.py::test_own_code_has_no_high_or_critical_findings` |
 | Accessibility | Focus rings ≥ 3:1, text ≥ 4.5:1, every control reachable by keyboard, no horizontal scrolling at 375 px | `tests/test_frontend_css.py::test_focus_ring_is_visible`, `tests/test_frontend_css.py::test_table_wrap_clips_positioned_children`; [screenshots](screenshots/README.md) |
 
 ## 6. Threat model summary
 
-The full STRIDE analysis is in [threat-model.md](threat-model.md). All 18 threats are mitigated, and
+The full STRIDE analysis is in [threat-model.md](threat-model.md). All 19 threats are mitigated, and
 each row names the code and the tests that prove it.
 
 | ID | Threat | Key evidence |
@@ -222,13 +223,14 @@ each row names the code and the tests that prove it.
 | TM-16 | Rule config tampering | `tests/test_admin_api.py::test_put_creates_a_new_version_with_diff` |
 | TM-17 | Scan evasion by unparseable files | `tests/test_engine_core.py::test_bad_files_are_skipped_with_reason_and_scan_continues` |
 | TM-18 | Suppression abuse | `tests/test_suppression_api.py::test_admin_unsuppress_revokes_and_keeps_history` |
+| TM-19 | Account management abuse | `tests/test_user_admin.py::test_admins_cannot_disable_or_demote_themselves` |
 
 **Residual risks** ([threat-model.md §5](threat-model.md#5-residual-risks-and-assumptions)):
 - Rate limits are in memory and per process.
 - The database file is trusted.
 - Run one server process per database.
-- Admins have no in-portal account disable, password reset or role change; the documented
-  database commands for these are not audited.
+- The emergency database commands, for when no admin can sign in, are not audited. Normal account
+  changes are made in the portal and are audited (TM-19).
 
 ## 7. What integration testing found
 
@@ -245,6 +247,8 @@ feature work was done. Each was fixed with a test:
 | Focus rings at 2.1:1 contrast; pages up to 885 px wide on a 375 px phone | Browser accessibility audit | [#22](https://github.com/RayanAhmadKhan/securecode-gate/pull/22) |
 | **Uploaded source code stayed on disk after a server crash** | Verifying the setup guide's recovery steps | [#24](https://github.com/RayanAhmadKhan/securecode-gate/pull/24) |
 | Demo ZIPs not byte-identical across Python builds | Review of #26 | [#26](https://github.com/RayanAhmadKhan/securecode-gate/pull/26) |
+| Creating an admin needed no confirmation; disabling, password resets and role changes were only possible through unaudited database commands | Checking the project against the brief | [#28](https://github.com/RayanAhmadKhan/securecode-gate/pull/28), [#29](https://github.com/RayanAhmadKhan/securecode-gate/pull/29) |
+| The locked-account message said "temporarily", untrue for a disabled account | Reviews of #28 and #29 | [#28](https://github.com/RayanAhmadKhan/securecode-gate/pull/28), [#29](https://github.com/RayanAhmadKhan/securecode-gate/pull/29) |
 
 Two earlier fixes came from code review: findings were kept for a failed scan
 ([#14](https://github.com/RayanAhmadKhan/securecode-gate/pull/14)), and SQL text was built with
@@ -293,18 +297,18 @@ the rules do what they were designed to do; real-world code will produce more mi
 
 ### 8.3 Test coverage
 
-`python -m pytest --cov=backend --cov-report=term` on `06327ec` (CI fails below 70 %):
+`python -m pytest --cov=backend --cov-report=term` on `d00277e` (v1.1; CI fails below 70 %):
 
 | Package | Statements | Lines covered | Branches covered |
 |---|---:|---:|---:|
-| `api/` | 370 | 99.5 % | 100.0 % |
+| `api/` | 437 | 99.5 % | 98.3 % |
 | `auth/` | 169 | 95.9 % | 88.6 % |
-| `db/` | 324 | 97.2 % | 87.5 % |
+| `db/` | 353 | 97.2 % | 86.5 % |
 | `engine/` | 1,503 | 96.4 % | 90.5 % |
 | `reports/` | 70 | 100.0 % | 66.7 % |
 | `upload/` | 202 | 95.5 % | 90.7 % |
 | `main.py`, `config.py`, `errors.py` | 184 | 97.8 % | 91.7 % |
-| **Total** | **2,822** | **97.0 %** (2,737) | **90.4 %** (803 / 888) |
+| **Total** | **2,918** | **97.1 %** (2,832) | **90.4 %** (819 / 906) |
 
 The frontend's logic is tested separately with Node's test runner (`tests/js/*.test.mjs`, run by
 `tests/test_frontend_js.py::test_js_behaviour`), and the UI was exercised end to end in a real
@@ -312,9 +316,9 @@ browser ([release check §2](release-check.md#2-the-demo)).
 
 ## 9. Test results
 
-The [test plan](test-plan.md) has 52 rows in six groups: T1 seeded vulnerabilities, T2 precision,
+The [test plan](test-plan.md) has 53 rows in six groups: T1 seeded vulnerabilities, T2 precision,
 T3 regression, T4 size limits, T5 malicious uploads, and T-final robustness and portal security.
-**All 52 pass** against a real test run. The per-row table in [test-results.md](test-results.md)
+**All 53 pass** against a real test run. The per-row table in [test-results.md](test-results.md)
 is generated from pytest's own results by
 [scripts/make_test_results.py](../scripts/make_test_results.py). A row passes only if every test it
 cites ran and passed.
@@ -353,22 +357,24 @@ In short, from [limitations-and-ethics.md](limitations-and-ethics.md):
 
 Each member worked only in their own area, on branches, through pull requests reviewed and merged
 by another member (Rayan → Ikhlas → Dawood → Ghulam → Rayan), with CI on every PR. Figures are from
-`git log` and GitHub as of `06327ec`, excluding merge commits:
+`git log` and GitHub as of `d00277e` (v1.1), excluding merge commits:
 
 | Member | Area | Merged PRs | Commits | Lines added |
 |---|---|---|---:|---:|
-| **Rayan Ahmad Khan** | Backend, database, authentication, upload (FR-1), suppression API (FR-5), audit log, admin API | [#1](https://github.com/RayanAhmadKhan/securecode-gate/pull/1) auth, [#6](https://github.com/RayanAhmadKhan/securecode-gate/pull/6) upload and scans API, [#10](https://github.com/RayanAhmadKhan/securecode-gate/pull/10) suppression, admin and recovery, [#14](https://github.com/RayanAhmadKhan/securecode-gate/pull/14), [#16](https://github.com/RayanAhmadKhan/securecode-gate/pull/16), [#19](https://github.com/RayanAhmadKhan/securecode-gate/pull/19) API security review, [#24](https://github.com/RayanAhmadKhan/securecode-gate/pull/24) setup and admin guides | 24 | 5,173 |
+| **Rayan Ahmad Khan** | Backend, database, authentication, upload (FR-1), suppression API (FR-5), audit log, admin API | [#1](https://github.com/RayanAhmadKhan/securecode-gate/pull/1) auth, [#6](https://github.com/RayanAhmadKhan/securecode-gate/pull/6) upload and scans API, [#10](https://github.com/RayanAhmadKhan/securecode-gate/pull/10) suppression, admin and recovery, [#14](https://github.com/RayanAhmadKhan/securecode-gate/pull/14), [#16](https://github.com/RayanAhmadKhan/securecode-gate/pull/16), [#19](https://github.com/RayanAhmadKhan/securecode-gate/pull/19) API security review, [#24](https://github.com/RayanAhmadKhan/securecode-gate/pull/24) setup and admin guides, [#28](https://github.com/RayanAhmadKhan/securecode-gate/pull/28) account management API | 27 | 5,720 |
 | **Ikhlas Ahmad** | Security engine: rules (FR-2), scoring (FR-3), findings (FR-4), rule config, fixtures, evaluation | [#2](https://github.com/RayanAhmadKhan/securecode-gate/pull/2) engine and Python rules, [#7](https://github.com/RayanAhmadKhan/securecode-gate/pull/7) remaining rules and scoring, [#11](https://github.com/RayanAhmadKhan/securecode-gate/pull/11) evaluation, [#21](https://github.com/RayanAhmadKhan/securecode-gate/pull/21) engine robustness, [#25](https://github.com/RayanAhmadKhan/securecode-gate/pull/25) rules and limitations docs | 16 | 6,785 |
-| **Dawood Shahzad** | Frontend, reports (FR-6), dashboard, suppression UI | [#3](https://github.com/RayanAhmadKhan/securecode-gate/pull/3) UI shell, [#8](https://github.com/RayanAhmadKhan/securecode-gate/pull/8) history and findings views, [#12](https://github.com/RayanAhmadKhan/securecode-gate/pull/12) reports, suppression and admin UI, [#22](https://github.com/RayanAhmadKhan/securecode-gate/pull/22) accessibility, [#26](https://github.com/RayanAhmadKhan/securecode-gate/pull/26) user guide and demo | 16 | 6,299 |
-| **Ghulam Dastgir** | Tests, CI, threat model, documentation, QA, release | [#4](https://github.com/RayanAhmadKhan/securecode-gate/pull/4) threat model and test infrastructure, [#5](https://github.com/RayanAhmadKhan/securecode-gate/pull/5), [#9](https://github.com/RayanAhmadKhan/securecode-gate/pull/9) T1/T4/T5 and CI, [#13](https://github.com/RayanAhmadKhan/securecode-gate/pull/13) T3/T-final and self-scan, [#15](https://github.com/RayanAhmadKhan/securecode-gate/pull/15), [#17](https://github.com/RayanAhmadKhan/securecode-gate/pull/17), [#23](https://github.com/RayanAhmadKhan/securecode-gate/pull/23) test results and integration, this report and release | 20 | 6,028 |
+| **Dawood Shahzad** | Frontend, reports (FR-6), dashboard, suppression UI | [#3](https://github.com/RayanAhmadKhan/securecode-gate/pull/3) UI shell, [#8](https://github.com/RayanAhmadKhan/securecode-gate/pull/8) history and findings views, [#12](https://github.com/RayanAhmadKhan/securecode-gate/pull/12) reports, suppression and admin UI, [#22](https://github.com/RayanAhmadKhan/securecode-gate/pull/22) accessibility, [#26](https://github.com/RayanAhmadKhan/securecode-gate/pull/26) user guide and demo, [#29](https://github.com/RayanAhmadKhan/securecode-gate/pull/29) account management UI | 19 | 6,595 |
+| **Ghulam Dastgir** | Tests, CI, threat model, documentation, QA, release | [#4](https://github.com/RayanAhmadKhan/securecode-gate/pull/4) threat model and test infrastructure, [#5](https://github.com/RayanAhmadKhan/securecode-gate/pull/5), [#9](https://github.com/RayanAhmadKhan/securecode-gate/pull/9) T1/T4/T5 and CI, [#13](https://github.com/RayanAhmadKhan/securecode-gate/pull/13) T3/T-final and self-scan, [#15](https://github.com/RayanAhmadKhan/securecode-gate/pull/15), [#17](https://github.com/RayanAhmadKhan/securecode-gate/pull/17), [#23](https://github.com/RayanAhmadKhan/securecode-gate/pull/23) test results and integration, [#27](https://github.com/RayanAhmadKhan/securecode-gate/pull/27) final report and v1.0, the v1.1 update | 24 | 6,579 |
 
 Every member also reviewed and merged a teammate's PRs, and several reviews changed the code before
-merging: the whole-scan budget (#21), the `--workers` warning (#24) and deterministic ZIPs (#26).
+merging: the whole-scan budget (#21), the `--workers` warning (#24), deterministic ZIPs (#26), and an
+accurate locked-account message (#28, #29).
 
 ## 12. Release and reproduction
 
-v1.0 passed the [release check](release-check.md): a fresh clone set up by following
+v1.0 and v1.1 each passed the [release check](release-check.md): a fresh clone set up by following
 [setup-guide.md](setup-guide.md) exactly, all tests, the evaluation, and the full demo in a browser.
+v1.1 also checked the new account management in a browser.
 
 To reproduce the numbers in this report from a clone:
 
