@@ -92,6 +92,14 @@ test("errors become ApiError with friendly messages", async () => {
   assert.equal(lib.friendlyMessage(error), "Incorrect username or password.");
 });
 
+test("a locked account's message is true for a lockout and for an admin disable", async () => {
+  responses = [jsonResponse(423, { error: { code: "ACCOUNT_LOCKED", message: "server text" } })];
+  const error = await lib.login("ana", "right-password").catch((e) => e);
+  assert.equal(error.code, "ACCOUNT_LOCKED");
+  assert.equal(lib.friendlyMessage(error), "This account is locked. Try again later, or ask an administrator.");
+  assert.doesNotMatch(lib.friendlyMessage(error), /temporarily|failed attempts/);
+});
+
 test("rate limit message includes Retry-After", async () => {
   responses = [jsonResponse(429, { error: { code: "RATE_LIMITED", message: "x" } }, { "Retry-After": "42" })];
   const error = await lib.login("ana", "pw").catch((e) => e);

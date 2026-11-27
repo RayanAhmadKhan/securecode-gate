@@ -18,7 +18,8 @@ const CSRF_HEADER = "X-CSRF-Token";
 const MESSAGES = {
   AUTH_REQUIRED: "Your session has ended. Please sign in again.",
   INVALID_CREDENTIALS: "Incorrect username or password.",
-  ACCOUNT_LOCKED: "This account is temporarily locked after too many failed attempts. Try again later.",
+  // True for a lockout after wrong passwords and for an admin-disabled account (never says which).
+  ACCOUNT_LOCKED: "This account is locked. Try again later, or ask an administrator.",
   FORBIDDEN: "You don't have permission to do that.",
   CSRF_FAILED: "Your session security token expired. Reload the page and try again.",
   RATE_LIMITED: "Too many attempts. Please wait a moment and try again.",
