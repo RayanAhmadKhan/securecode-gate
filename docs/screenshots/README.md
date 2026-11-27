@@ -26,3 +26,30 @@ keyboard focus and horizontal overflow on every screen, with no problems left (s
 | 17 | Upload denied | viewer | [17-upload-viewer.png](17-upload-viewer.png) | |
 | 18 | Admin denied | viewer | [18-admin-viewer.png](18-admin-viewer.png) | |
 | 19 | Rules, audit log and user creation | admin | [19-admin-rules.png](19-admin-rules.png) | [mobile](19-admin-rules-mobile.png) |
+
+## User guide and demo (`guide-*.png`)
+
+Captured while the [demo script](../demo-script.md) was run step by step in headless Edge (1280 px)
+with the demo project from `fixtures/demo/`. Used by the [user guide](../user-guide.md).
+
+| # | Screen | Role | Demo step |
+|---|---|---|---|
+| 01 | [Sign-in page](guide-01-sign-in.png) | analyst | 1:00 |
+| 02 | [Empty scan history](guide-02-history-empty.png) | analyst | 1:00 |
+| 03 | [Safe sample: no findings](guide-03-upload-safe.png) | analyst | 1:30 |
+| 04 | [Vulnerable sample: upload result](guide-04-upload-result.png) | analyst | 2:30 |
+| 05 | [Scan page with 13 findings](guide-05-scan-findings.png) | analyst | 2:30 |
+| 06 | [Finding details: GEN001, redacted](guide-06-finding-details.png) | analyst | 2:30 |
+| 07 | [Malicious variant rejected](guide-07-upload-rejected.png) | analyst | 5:00 |
+| 08 | [History: fixed, vulnerable, rejected](guide-08-history.png) | analyst | 6:00 |
+| 09 | [Suppress dialog](guide-09-suppress-dialog.png) | analyst | 6:30 |
+| 10 | [A suppressed finding](guide-10-suppressed.png) | analyst | 6:30 |
+| 11 | [Reports exported](guide-11-export.png) | analyst | 8:00 |
+| 12 | [Rule change review](guide-12-rules-review.png) | admin | 9:00 |
+| 13 | [Rescan under rule version 2](guide-13-rescan.png) | admin | 10:30 |
+| 14 | [Audit log: config.change](guide-14-audit-config.png) | admin | 11:30 |
+| 15 | [Scan history](guide-15-viewer-history.png) | viewer | 12:30 |
+| 16 | [Scan page, read-only](guide-16-viewer-scan.png) | viewer | 12:30 |
+| 17 | [Upload needs an analyst account](guide-17-viewer-upload.png) | viewer | 12:30 |
+| 18 | [Server refuses the admin API: FORBIDDEN](guide-18-viewer-api-denied.png) | viewer | 12:30 |
+| 19 | [Audit log: the viewer's access.denied](guide-19-audit-denied.png) | admin | 12:30 |
