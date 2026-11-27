@@ -56,8 +56,8 @@ the [demo script](demo-script.md).
 
 ## 3. Architecture
 
-A layered FastAPI application. Each layer only calls the one below it, and every request passes the
-security layer before reaching any feature.
+A layered FastAPI application. Requests flow top-down through these layers, and every request passes
+the security layer before reaching any feature.
 
 ```mermaid
 flowchart TB
@@ -288,7 +288,7 @@ the rules do what they were designed to do; real-world code will produce more mi
 |---|---|---|
 | Per file (parse + all rules + snippets), 30 files × 5 runs | mean 2.0 ms, p95 3.8 ms, max 43.4 ms | [evaluation.md](evaluation.md#scan-latency-per-file) |
 | Same, rerun on the release clone | mean 1.6 ms, p95 3.0 ms | [release check §1](release-check.md#1-setup-and-tests) |
-| Whole upload of the 7-file demo project, server side | 47 ms | [screenshot: "Duration 47 ms"](screenshots/guide-06-finding-details.png) |
+| Whole upload of the 7-file demo project, server side | 110 ms | [screenshot: "Duration 110 ms"](screenshots/guide-06-finding-details.png) |
 | Worst case allowed | 10 s per file, 120 s per scan | `tests/test_engine_robustness.py::test_the_default_scan_budget` |
 
 ### 8.3 Test coverage
