@@ -22,7 +22,7 @@ Every request is checked on the server; hiding a button in the browser is only a
 | Suppress a finding, with a justification | | ✓ | ✓ |
 | Export JSON / SARIF reports | | ✓ | ✓ |
 | Un-suppress a finding | | | ✓ |
-| Rule configuration, audit log, create users (**Admin** page) | | | ✓ |
+| Rule configuration, audit log, manage user accounts (**Admin** page) | | | ✓ |
 
 All analysts and admins see all scans; there is no per-team separation. A request a role isn't
 allowed to make gets a plain "You do not have permission" (403), and is recorded in the audit log
@@ -35,26 +35,42 @@ change what the scanner reports, for everyone.
 
 ### Create a user
 
-**Admin → Create user**: username, password (twice) and role.
+**Admin → Create user**: username, password (twice) and role, then **Create user**. A summary
+asks you to confirm ("I understand…") before **Create account**: creating an account, an admin
+especially, is a high-impact action.
 
 - Username: 3–32 letters, digits, dots, dashes or underscores. Usernames are unique ignoring
   case, so `Maria` is refused when `maria` exists (no look-alike accounts).
 - Password: at least 12 characters and at most 72 bytes. Give it to the person over a different
   channel than the username (for example, in person or by phone). People can't change their own
-  password yet, so pick a passphrase, not a throwaway.
+  password; an admin resets it for them (below).
 - Each new account is audited as `user.create`, with the username and role (never the password).
 
 The three starting accounts (`admin`, `analyst`, `viewer`) come from `python scripts/seed_users.py`
 and the passwords in `.env` ([setup guide §5](setup-guide.md#5-create-the-first-users)). In a real
-deployment, change those passwords after the first sign-in ([commands](#reset-a-password)) and
-remove them from `.env`.
+deployment, change those passwords after the first sign-in (**Reset password…** below, on your
+own account too) and remove them from `.env`.
 
-### What the portal can't do yet
+### Manage accounts
 
-There are no buttons to disable a user, reset a password, change a role or sign someone out.
-Use the [incident commands](#incident-commands) for these. They change the database directly,
-so they **are not recorded in the audit log**: write down what you did, when, and why, in your
-incident notes.
+**Admin → Users** lists every account with its role and status: **active**, **locked** (too many
+wrong passwords; it lifts by itself after 15 minutes) or **disabled** (by an admin). Each row has:
+
+| Button | What it does | Takes effect |
+|---|---|---|
+| **Disable…** | The account can't sign in, and **every open session ends**. Use it for a suspected compromise, or when someone leaves | At once: their next click gets "sign in again" |
+| **Enable…** | Lifts a disable, or a lockout from wrong passwords | At once |
+| **Change role…** | Viewer, analyst or admin | Their next request, without signing them out |
+| **Reset password…** | Sets a new password (same rules as a new account) and **ends every session**. A disabled account stays disabled | At once |
+
+Every one of them shows what will happen and needs the confirmation box ticked, and each is recorded
+in the audit log (`user.disable`, `user.enable`, `user.role_change`, `user.password_reset`) with who
+did it and to which account; never the password.
+
+Safety rules the server enforces:
+- You can't disable your own account or change your own role (ask another admin). You *can* reset
+  your own password; you are then signed out and sign in with the new one.
+- The last enabled admin can't be disabled or demoted, so the portal always has an administrator.
 
 ### Automatic protections
 
@@ -123,6 +139,9 @@ or secrets.
 | `report.export` | someone downloads a JSON or SARIF report | format, how many findings left the server |
 | `config.change` | a rule configuration version is saved | note, from/to version, every changed setting |
 | `user.create` | an account is created (in the portal or by the seed script) | username, role |
+| `user.disable` / `user.enable` | an admin disables or re-enables an account | username, role or previous status, how many sessions were ended |
+| `user.role_change` | an admin changes someone's role | username, from, to |
+| `user.password_reset` | an admin sets a new password | username, how many sessions were ended (never the password) |
 
 Each entry also has the time (UTC), the actor and their role at the time, the target, the outcome
 (`success`, `denied` or `error`) and the IP address. Events from the server itself, such as the
@@ -139,9 +158,8 @@ Keep it in this order: **contain, preserve, investigate, recover, record.**
 
 (Password shared or phished, unexpected activity, a lost laptop.)
 
-1. **Contain.** [Lock the account and end its sessions](#lock-an-account-and-sign-it-out).
-   Locking alone does **not** sign out someone who is already signed in; this command does both
-   (checked: their open session stops working at once).
+1. **Contain.** **Admin → Users → Disable…** on that account. It also ends every open session,
+   so whoever is using it is out at once.
 2. **Preserve.** [Back up the database](#back-up-the-database) and
    [export the audit log](#export-the-audit-log) before changing anything else.
 3. **Investigate** in the audit log with Actor = that username:
@@ -149,22 +167,23 @@ Keep it in this order: **contain, preserve, investigate, recover, record.**
    - `report.export`: which scans' reports left the server;
    - `finding.suppress`: findings they hid (these could hide real vulnerabilities);
    - `config.change`: if they were an admin, rules they changed;
-   - `user.create`: if they were an admin, accounts they created.
+   - `user.create`, `user.role_change`, `user.password_reset`: if they were an admin, accounts
+     they created or changed.
 4. **Recover.**
    - Reopen suspicious suppressions: on the scan's page, use un-suppress (admin only).
    - Set changed rules back on the Admin page, with a note pointing to the incident.
-   - [Lock](#lock-an-account-and-sign-it-out) any accounts they created.
-   - [Reset the password](#reset-a-password), which also unlocks the account and ends its
-     sessions, and give the new one to the person over a separate channel. If the account
-     shouldn't come back, leave it locked.
-5. **Record** what you found and every command you ran, with times.
+   - **Disable…** any accounts they created, and undo role changes they made.
+   - **Reset password…**, then **Enable…**, and give the new password to the person over a separate
+     channel. If the account shouldn't come back, leave it disabled.
+5. **Record** what you found and what you did. Everything done in the portal is already in the
+   audit log; note anything done outside it.
 
 ### Someone is guessing passwords
 
 The audit log shows many `login.failure` events (filter Action = `login.failure`), often with
 `ratelimit.hit`, usually from one IP address. The portal already slows this down: 5 tries per
 minute, and a 15-minute lock after 5 wrong passwords. If it continues against one account,
-[lock it](#lock-an-account-and-sign-it-out) until it stops, and tell the person. Repeated attempts
+**Disable…** it until it stops, and tell the person. Repeated attempts
 from one address can be blocked in the machine's firewall.
 
 ### An unwanted rule change
@@ -184,8 +203,9 @@ are exposed in the source code regardless of the report.
 ### An admin account is compromised
 
 Do the steps for a compromised account. If it was the only other admin, first make a trusted user
-an admin with [change a role](#change-a-role), so the portal stays manageable. Review every
-`config.change` and `user.create` it made.
+an admin with **Change role…**, so the portal stays manageable after you disable it. Review every
+`config.change` and `user.*` event it made. If the attacker has locked every other admin out, use
+the [incident commands](#incident-commands) on the server.
 
 ### The server crashed
 
@@ -195,13 +215,17 @@ restoring the database.
 
 ## Incident commands
 
-Run these in a terminal **on the server machine**, from the project root, with the virtual
+**Use the Admin page whenever you can**: it is audited. These commands are for when you can't, for
+example when no admin can sign in, and for evidence: backing up the database and exporting the
+audit log.
+
+Run them in a terminal **on the server machine**, from the project root, with the virtual
 environment active ([setup guide §3](setup-guide.md#3-create-the-virtual-environment)). Each line
 works unchanged in PowerShell and in bash. Replace `maria` with the username. They use the default
 database `data/securecode_gate.db`; if you changed `SCG_DB_PATH`, change the path in the command.
 
 They work while the server is running, and take effect on the next request.
-**None of them is recorded in the audit log.**
+**The account commands are not recorded in the audit log**: write down what you did, when and why.
 
 ### Back up the database
 

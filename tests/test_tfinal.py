@@ -200,8 +200,8 @@ def test_suppression_reason_length_boundary(client, db, analyst_scan) -> None:
         ("PUT", "/api/admin/rules", {"config": full_config(), "change_note": CANARY + "n" * 500, "confirm": True}),
         ("PUT", "/api/admin/rules", {"config": {"rules": {f"X{i:03d}": {} for i in range(1000)}},
                                      "change_note": "big config", "confirm": True}),
-        ("POST", "/api/admin/users", {"username": CANARY + "u" * 30, "password": "Str0ng-enough-pass!", "role": "viewer"}),
-        ("POST", "/api/admin/users", {"username": "newuser", "password": CANARY + "p" * 200, "role": "viewer"}),
+        ("POST", "/api/admin/users", {"username": CANARY + "u" * 30, "password": "Str0ng-enough-pass!", "role": "viewer", "confirm": True}),
+        ("POST", "/api/admin/users", {"username": "newuser", "password": CANARY + "p" * 200, "role": "viewer", "confirm": True}),
     ],
     ids=["change_note_501", "thousand_unknown_rules", "username_too_long", "password_too_long"],
 )
@@ -265,7 +265,7 @@ def test_unauthenticated_requests_get_the_same_generic_401(client, db, analyst_s
         ("analyst", "POST", "/api/findings/{finding}/unsuppress", {"confirm": True}),
         ("analyst", "PUT", "/api/admin/rules", {"config": full_config(), "change_note": "lower", "confirm": True}),
         ("analyst", "POST", "/api/admin/users",
-         {"username": "sneaky", "password": "Str0ng-enough-pass!", "role": "admin"}),
+         {"username": "sneaky", "password": "Str0ng-enough-pass!", "role": "admin", "confirm": True}),
     ],
 )
 def test_wrong_role_gets_generic_403_audited_and_nothing_changes(

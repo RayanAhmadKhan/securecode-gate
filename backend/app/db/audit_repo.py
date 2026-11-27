@@ -25,6 +25,10 @@ AUDIT_ACTIONS = frozenset(
         "report.export",
         "config.change",
         "user.create",
+        "user.disable",
+        "user.enable",
+        "user.role_change",
+        "user.password_reset",
         "access.denied",
         "ratelimit.hit",
     }

@@ -8,6 +8,13 @@ Security decisions:
   config is normalised to list every rule explicitly, so a version is self-describing.
 - New users: strong password policy, usernames unique ignoring case (no `Admin` vs `admin`
   look-alikes), audited as `user.create` without the password.
+- Every account change (create, disable, enable, role change, password reset) is a high-impact
+  action: it needs `"confirm": true` and is audited (`user.*`) with who did it, never the password.
+- Disabling, or resetting a password, also ends the account's sessions, so it stops working at
+  once (a lock alone would only block the next sign-in). A role change applies to the next request.
+- An admin can't disable or demote their own account, and the last enabled admin can't be
+  disabled or demoted, so the portal always keeps an administrator.
+- Unknown user ids get the generic 404.
 """
 from __future__ import annotations
 
@@ -20,9 +27,10 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from backend.app.auth.dependencies import client_ip, require_role
 from backend.app.auth.passwords import check_password_policy, hash_password
 from backend.app.auth.sessions import Session
-from backend.app.db import audit_repo, rule_configs_repo, users_repo
+from backend.app.db import audit_repo, rule_configs_repo, sessions_repo, users_repo
 from backend.app.db.audit_repo import AUDIT_ACTIONS
 from backend.app.db.connection import get_db
+from backend.app.db.timeutil import utcnow
 from backend.app.engine.rule_config import RuleConfig, RuleConfigError, load_rule_config
 from backend.app.engine.rules import all_rules
 from backend.app.errors import ApiError, ErrorCode
@@ -139,6 +147,114 @@ class NewUser(BaseModel):
     username: str = Field(pattern=r"^[A-Za-z0-9_.-]{3,32}$")
     password: str = Field(min_length=1, max_length=128)
     role: Literal["admin", "analyst", "viewer"]
+    confirm: Literal[True]
+
+
+class Confirm(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirm: Literal[True]
+
+
+class RoleChange(Confirm):
+    role: Literal["admin", "analyst", "viewer"]
+
+
+class PasswordReset(Confirm):
+    password: str = Field(min_length=1, max_length=128)
+
+
+def _user_json(user: users_repo.User) -> dict[str, Any]:
+    return {**user.public(), "created_at": user.created_at, "status": user.status(utcnow())}
+
+
+def _target(conn: sqlite3.Connection, user_id: str) -> users_repo.User:
+    user = users_repo.get_by_id(conn, user_id) if len(user_id) <= 64 else None
+    if user is None:
+        raise ApiError(404, ErrorCode.NOT_FOUND, "Not found.")
+    return user
+
+
+def _not_self(session: Session, user: users_repo.User, what: str) -> None:
+    if user.id == session.user.id:
+        raise _validation(f"You can't {what} your own account. Ask another admin.")
+
+
+def _keeps_an_admin(conn: sqlite3.Connection, user: users_repo.User) -> None:
+    """Refuse to remove the last enabled admin (by disabling or demoting it)."""
+    if user.role == "admin" and not user.is_disabled and users_repo.count_enabled_admins(conn) <= 1:
+        raise _validation("At least one enabled admin account must remain.")
+
+
+@router.get("/users")
+def list_users(conn: sqlite3.Connection = Depends(get_db)) -> dict[str, Any]:
+    return {"items": [_user_json(u) for u in users_repo.list_users(conn)]}
+
+
+@router.post("/users/{user_id}/disable")
+def disable_user(
+    user_id: str, body: Confirm, request: Request,
+    session: Session = Depends(admin_only), conn: sqlite3.Connection = Depends(get_db),
+) -> dict[str, Any]:
+    user = _target(conn, user_id)
+    _not_self(session, user, "disable")
+    if user.is_disabled:
+        raise _validation("That account is already disabled.")
+    _keeps_an_admin(conn, user)
+    users_repo.set_disabled(conn, user.id, True)
+    signed_out = sessions_repo.delete_for_user(conn, user.id)
+    audit_repo.log_event(conn, session.user, "user.disable", ("user", user.id), "success", client_ip(request),
+                         {"username": user.username, "role": user.role, "signed_out": signed_out})
+    return _user_json(_target(conn, user.id))
+
+
+@router.post("/users/{user_id}/enable")
+def enable_user(
+    user_id: str, body: Confirm, request: Request,
+    session: Session = Depends(admin_only), conn: sqlite3.Connection = Depends(get_db),
+) -> dict[str, Any]:
+    user = _target(conn, user_id)
+    previous = user.status(utcnow())
+    if previous == "active":
+        raise _validation("That account is already active.")
+    users_repo.set_disabled(conn, user.id, False)
+    audit_repo.log_event(conn, session.user, "user.enable", ("user", user.id), "success", client_ip(request),
+                         {"username": user.username, "was": previous})
+    return _user_json(_target(conn, user.id))
+
+
+@router.post("/users/{user_id}/role")
+def change_role(
+    user_id: str, body: RoleChange, request: Request,
+    session: Session = Depends(admin_only), conn: sqlite3.Connection = Depends(get_db),
+) -> dict[str, Any]:
+    user = _target(conn, user_id)
+    _not_self(session, user, "change the role of")
+    if body.role == user.role:
+        raise _validation("That account already has this role.")
+    if body.role != "admin":
+        _keeps_an_admin(conn, user)
+    users_repo.set_role(conn, user.id, body.role)
+    audit_repo.log_event(conn, session.user, "user.role_change", ("user", user.id), "success", client_ip(request),
+                         {"username": user.username, "from": user.role, "to": body.role})
+    return _user_json(_target(conn, user.id))
+
+
+@router.post("/users/{user_id}/password")
+def reset_password(
+    user_id: str, body: PasswordReset, request: Request,
+    session: Session = Depends(admin_only), conn: sqlite3.Connection = Depends(get_db),
+) -> dict[str, Any]:
+    user = _target(conn, user_id)
+    try:
+        check_password_policy(body.password)
+    except ValueError as exc:
+        raise _validation(f"Invalid input: {exc}.") from None
+    users_repo.set_password_hash(conn, user.id, hash_password(body.password))
+    signed_out = sessions_repo.delete_for_user(conn, user.id)  # includes your own, if it's your account
+    audit_repo.log_event(conn, session.user, "user.password_reset", ("user", user.id), "success",
+                         client_ip(request), {"username": user.username, "signed_out": signed_out})
+    return _user_json(_target(conn, user.id))
 
 
 @router.post("/users", status_code=201)

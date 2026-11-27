@@ -46,6 +46,11 @@ EXPECTED_ROUTES = {
     ("PUT", "/api/admin/rules"): ADMIN,
     ("GET", "/api/admin/audit"): ADMIN,
     ("POST", "/api/admin/users"): ADMIN,
+    ("GET", "/api/admin/users"): ADMIN,
+    ("POST", "/api/admin/users/{user_id}/disable"): ADMIN,
+    ("POST", "/api/admin/users/{user_id}/enable"): ADMIN,
+    ("POST", "/api/admin/users/{user_id}/role"): ADMIN,
+    ("POST", "/api/admin/users/{user_id}/password"): ADMIN,
 }
 
 
@@ -203,7 +208,7 @@ def test_no_response_or_audit_entry_leaks_credentials(app, client, db, scan_id, 
         admin_login = admin.post("/api/auth/login", json={"username": "admin", "password": TEST_PASSWORD})
         admin.headers[CSRF_HEADER_NAME] = admin_login.json()["csrf_token"]
         created = admin.post("/api/admin/users",
-                             json={"username": "newbie", "password": "A-Long-Enough-Pass-1", "role": "viewer"})
+                             json={"username": "newbie", "password": "A-Long-Enough-Pass-1", "role": "viewer", "confirm": True})
         assert created.status_code == 201
         assert set(created.json()) == {"id", "username", "role", "created_at"}
         viewer.post("/api/auth/login", json={"username": "viewer", "password": TEST_PASSWORD})

@@ -18,7 +18,7 @@ ADMIN_ROUTES = [
     ("get", "/api/admin/rules", None),
     ("put", "/api/admin/rules", {"config": {}, "change_note": "test", "confirm": True}),
     ("get", "/api/admin/audit", None),
-    ("post", "/api/admin/users", {"username": "x", "password": "y", "role": "viewer"}),
+    ("post", "/api/admin/users", {"username": "x", "password": "y", "role": "viewer", "confirm": True}),
 ]
 
 
@@ -206,7 +206,7 @@ def test_audit_log_rejects_bad_filters(client, login_as, params) -> None:
 
 def test_audit_log_never_contains_passwords(client, db, login_as) -> None:
     login_as("admin")
-    client.post("/api/admin/users", json={"username": "newbie", "password": "a-long-unique-passphrase", "role": "viewer"})
+    client.post("/api/admin/users", json={"username": "newbie", "password": "a-long-unique-passphrase", "role": "viewer", "confirm": True})
     text = json.dumps(client.get("/api/admin/audit", params={"limit": 500}).json())
     assert "a-long-unique-passphrase" not in text and TEST_PASSWORD not in text
 
@@ -216,7 +216,7 @@ def test_audit_log_never_contains_passwords(client, db, login_as) -> None:
 
 def test_admin_creates_a_user_who_can_log_in(client, db, login_as) -> None:
     login_as("admin")
-    response = client.post("/api/admin/users", json={"username": "viewer2", "password": "a-long-unique-passphrase", "role": "viewer"})
+    response = client.post("/api/admin/users", json={"username": "viewer2", "password": "a-long-unique-passphrase", "role": "viewer", "confirm": True})
     assert response.status_code == 201
     body = response.json()
     assert body["username"] == "viewer2" and body["role"] == "viewer" and body["id"] and body["created_at"]
@@ -233,13 +233,13 @@ def test_admin_creates_a_user_who_can_log_in(client, db, login_as) -> None:
 @pytest.mark.parametrize(
     ("body", "fragment"),
     [
-        ({"username": "ADMIN", "password": "a-long-unique-passphrase", "role": "viewer"}, "already taken"),
-        ({"username": "shorty", "password": "short", "role": "viewer"}, "at least 12"),
-        ({"username": "longpw", "password": "x" * 80, "role": "viewer"}, "72 bytes"),
-        ({"username": "no spaces", "password": "a-long-unique-passphrase", "role": "viewer"}, "username"),
-        ({"username": "ab", "password": "a-long-unique-passphrase", "role": "viewer"}, "username"),
-        ({"username": "root", "password": "a-long-unique-passphrase", "role": "superuser"}, "role"),
-        ({"username": "extra", "password": "a-long-unique-passphrase", "role": "viewer", "is_admin": True}, "unexpected field"),
+        ({"username": "ADMIN", "password": "a-long-unique-passphrase", "role": "viewer", "confirm": True}, "already taken"),
+        ({"username": "shorty", "password": "short", "role": "viewer", "confirm": True}, "at least 12"),
+        ({"username": "longpw", "password": "x" * 80, "role": "viewer", "confirm": True}, "72 bytes"),
+        ({"username": "no spaces", "password": "a-long-unique-passphrase", "role": "viewer", "confirm": True}, "username"),
+        ({"username": "ab", "password": "a-long-unique-passphrase", "role": "viewer", "confirm": True}, "username"),
+        ({"username": "root", "password": "a-long-unique-passphrase", "role": "superuser", "confirm": True}, "role"),
+        ({"username": "extra", "password": "a-long-unique-passphrase", "role": "viewer", "is_admin": True, "confirm": True}, "unexpected field"),
     ],
 )
 def test_invalid_new_users_are_rejected(client, db, login_as, body, fragment) -> None:
