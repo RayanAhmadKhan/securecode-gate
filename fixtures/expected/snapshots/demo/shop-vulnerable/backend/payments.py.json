@@ -1,0 +1,52 @@
+{
+  "fixture": "fixtures/demo/shop-vulnerable/backend/payments.py",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "GEN001",
+      "rule_name": "Hardcoded secret",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "demo/shop-vulnerable/backend/payments.py",
+      "line": 7,
+      "column": 0,
+      "end_line": 7,
+      "snippet": "PAYMENT_API_KEY = \"[REDACTED]\"",
+      "severity": "high",
+      "confidence": "high",
+      "message": "`PAYMENT_API_KEY` is set to a hardcoded 24-character value that looks like a secret (entropy 4.6 bits/char); anyone with the code, or its history, has it.",
+      "recommendation": "Remove the secret from source code and rotate it (it is in version history). Load it at runtime from an environment variable or a secrets manager.",
+      "cwe": "CWE-798",
+      "evidence": {
+        "name": "PAYMENT_API_KEY",
+        "name_strength": "strong",
+        "length": 24,
+        "entropy": 4.58,
+        "confidence_reason": "strong secret name and a 24-character literal with entropy 4.58 bits/char"
+      },
+      "fingerprint": "dc6a218e3d4bbc579bca1923cfca30cbcec36616ce7e729ea4b1f184537d7ba2"
+    },
+    {
+      "rule_id": "PY006",
+      "rule_name": "TLS certificate verification disabled",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "demo/shop-vulnerable/backend/payments.py",
+      "line": 12,
+      "column": 11,
+      "end_line": 17,
+      "snippet": "return requests.post(\nPAYMENT_URL,\njson={\"order\": order_id, \"amount\": amount_cents},\nheaders={\"Authorization\": \"[REDACTED]\" + PAYMENT_API_KEY},\nverify=False,",
+      "severity": "medium",
+      "confidence": "high",
+      "message": "requests.post() is called with verify=False, so TLS certificates are not checked and anyone on the network path can intercept or change the traffic.",
+      "recommendation": "Remove verify=False. If the server uses a private CA, pass its bundle instead: verify=\"/path/to/ca.pem\".",
+      "cwe": "CWE-295",
+      "evidence": {
+        "call": "requests.post",
+        "verify": false,
+        "confidence_reason": "requests.post() is an HTTP client call from a known library"
+      },
+      "fingerprint": "664df49a9aed2b240478dbd14f6c58187edce126621f6de3146d75665b2d5471"
+    }
+  ]
+}

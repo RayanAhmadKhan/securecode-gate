@@ -1,0 +1,30 @@
+{
+  "fixture": "fixtures/demo/shop-vulnerable/backend/cache.py",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "PY005",
+      "rule_name": "Weak hash algorithm",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "demo/shop-vulnerable/backend/cache.py",
+      "line": 13,
+      "column": 11,
+      "end_line": 13,
+      "snippet": "name = hashlib.md5(url.encode()).hexdigest()",
+      "severity": "medium",
+      "confidence": "medium",
+      "message": "MD5 is used; it is broken for security purposes (collisions are practical and it is far too fast for password hashing).",
+      "recommendation": "Use SHA-256 or better for integrity; for passwords use a slow, salted algorithm (bcrypt, scrypt, argon2, or hashlib.pbkdf2_hmac). If MD5/SHA-1 is only a non-security checksum, pass usedforsecurity=False to make that explicit.",
+      "cwe": "CWE-327",
+      "evidence": {
+        "call": "hashlib.md5",
+        "algorithm": "md5",
+        "near_sensitive_name": false,
+        "sensitive_words": [],
+        "confidence_reason": "no password/secret names nearby; it may be a non-security checksum"
+      },
+      "fingerprint": "4d7e44f1c7b9815a173706a2cb1e0ac926e97a8f693328ba7989b950dfbecf7d"
+    }
+  ]
+}

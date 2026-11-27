@@ -1,0 +1,53 @@
+{
+  "fixture": "fixtures/demo/shop-vulnerable/frontend/server/export.js",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "JS004",
+      "rule_name": "SQL built from strings (.query)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "demo/shop-vulnerable/frontend/server/export.js",
+      "line": 6,
+      "column": 4,
+      "end_line": 8,
+      "snippet": "db.query(\"SELECT * FROM orders WHERE customer = '\" + req.query.customer + \"'\", (err, rows) => {\nres.json(err ? [] : rows);\n});",
+      "severity": "high",
+      "confidence": "high",
+      "message": ".query() receives a string built by concatenation containing req.query as the SQL text; values joined into the query can change its meaning (SQL injection).",
+      "recommendation": "Use placeholders and pass values separately, e.g. db.query(\"SELECT * FROM users WHERE id = ?\", [id]) (mysql) or pool.query(\"... WHERE id = $1\", [id]) (pg).",
+      "cwe": "CWE-89",
+      "evidence": {
+        "call": "query",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation; it includes data from req.query",
+        "source": "req.query",
+        "sql_keywords": true
+      },
+      "fingerprint": "e5da7863fd2aaee1d06a55da162fd11d35e7280171007db27c344fc03d11becc"
+    },
+    {
+      "rule_id": "JS003",
+      "rule_name": "Shell command built from strings (child_process.exec)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "demo/shop-vulnerable/frontend/server/export.js",
+      "line": 12,
+      "column": 4,
+      "end_line": 14,
+      "snippet": "exec(`zip -r exports/${req.body.name}.zip exports/latest`, (err) => {\nres.json({ ok: !err });\n});",
+      "severity": "high",
+      "confidence": "high",
+      "message": "child_process.exec() runs a string built with a template literal containing req.body through a shell; shell metacharacters in the inserted value (; | && $()) let an attacker run extra commands.",
+      "recommendation": "Use execFile/spawn with an argument array and no shell, e.g. execFile(\"ping\", [\"-c\", \"1\", host]), and validate inputs against an allow-list.",
+      "cwe": "CWE-78",
+      "evidence": {
+        "call": "child_process.exec",
+        "arg_kind": "template",
+        "confidence_reason": "argument is built with a template literal; it includes data from req.body",
+        "source": "req.body"
+      },
+      "fingerprint": "961441a05d812a45a3b65dda97eca57c5ba16b097a0ea7f323901478a5d1cda1"
+    }
+  ]
+}

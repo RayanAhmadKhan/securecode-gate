@@ -1,0 +1,5 @@
+{
+  "fixture": "fixtures/demo/shop-fixed/backend/app.py",
+  "rule_config": "default",
+  "findings": []
+}

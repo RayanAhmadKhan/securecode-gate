@@ -1,0 +1,32 @@
+{
+  "fixture": "fixtures/demo/shop-vulnerable/backend/auth.py",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "PY005",
+      "rule_name": "Weak hash algorithm",
+      "rule_version": "1.0",
+      "language": "python",
+      "file_path": "demo/shop-vulnerable/backend/auth.py",
+      "line": 6,
+      "column": 11,
+      "end_line": 6,
+      "snippet": "return hashlib.md5(password.encode()).hexdigest()",
+      "severity": "medium",
+      "confidence": "high",
+      "message": "MD5 is used on what looks like password or secret data; it is broken for security purposes (collisions are practical and it is far too fast for password hashing).",
+      "recommendation": "Use SHA-256 or better for integrity; for passwords use a slow, salted algorithm (bcrypt, scrypt, argon2, or hashlib.pbkdf2_hmac). If MD5/SHA-1 is only a non-security checksum, pass usedforsecurity=False to make that explicit.",
+      "cwe": "CWE-327",
+      "evidence": {
+        "call": "hashlib.md5",
+        "algorithm": "md5",
+        "near_sensitive_name": true,
+        "sensitive_words": [
+          "password"
+        ],
+        "confidence_reason": "used next to names suggesting secrets: password"
+      },
+      "fingerprint": "739419c1bb8edb7301945425653ed6778932085a886fa0541e04bef7fc55ba13"
+    }
+  ]
+}

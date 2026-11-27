@@ -1,0 +1,50 @@
+{
+  "fixture": "fixtures/demo/shop-vulnerable/frontend/static/search.js",
+  "rule_config": "default",
+  "findings": [
+    {
+      "rule_id": "JS002",
+      "rule_name": "HTML injection sink (innerHTML/outerHTML/document.write)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "demo/shop-vulnerable/frontend/static/search.js",
+      "line": 9,
+      "column": 4,
+      "end_line": 9,
+      "snippet": "list.innerHTML += \"<li data-id='\" + id + \"'>\" + name + \" (\" + price + \")</li>\";",
+      "severity": "high",
+      "confidence": "high",
+      "message": ".innerHTML += receives a string built by concatenation, which the browser parses as HTML; markup or script in that value runs in the page (cross-site scripting).",
+      "recommendation": "Build DOM nodes with document.createElement() and set text with textContent. If HTML is truly needed, sanitise it with a vetted library (e.g. DOMPurify) first.",
+      "cwe": "CWE-79",
+      "evidence": {
+        "sink": "innerHTML",
+        "arg_kind": "concatenation",
+        "confidence_reason": "argument is built by string concatenation"
+      },
+      "fingerprint": "92b609e22099ae4ac6a4df7e9d9a262610e7ddb813baa46d477f185c89a5dfda"
+    },
+    {
+      "rule_id": "JS001",
+      "rule_name": "Code built from strings (eval/Function/string timers)",
+      "rule_version": "1.0",
+      "language": "javascript",
+      "file_path": "demo/shop-vulnerable/frontend/static/search.js",
+      "line": 18,
+      "column": 0,
+      "end_line": 18,
+      "snippet": "setInterval(\"refreshCart()\", 30000);",
+      "severity": "critical",
+      "confidence": "low",
+      "message": "setInterval() turns a string literal into JavaScript code; anyone who controls that string can run arbitrary code in this context.",
+      "recommendation": "Do not turn strings into code. Parse data with JSON.parse(), and pass functions, not strings, to setTimeout/setInterval: setTimeout(() => refresh(), 1000).",
+      "cwe": "CWE-95",
+      "evidence": {
+        "call": "setInterval",
+        "arg_kind": "literal",
+        "confidence_reason": "argument is a string literal"
+      },
+      "fingerprint": "33bdda94633f72d44561c62c2b8af80e5690fe37f12c30a7895f3ff04d0caa44"
+    }
+  ]
+}

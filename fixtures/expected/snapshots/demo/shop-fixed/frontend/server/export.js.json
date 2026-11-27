@@ -1,0 +1,5 @@
+{
+  "fixture": "fixtures/demo/shop-fixed/frontend/server/export.js",
+  "rule_config": "default",
+  "findings": []
+}
