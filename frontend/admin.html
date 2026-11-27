@@ -116,6 +116,30 @@
       <p class="button-row"><button id="audit-more" class="btn btn-secondary" type="button" hidden>Load older events</button></p>
     </section>
 
+    <section class="card" aria-labelledby="accounts-heading">
+      <h2 id="accounts-heading">Users</h2>
+      <p class="muted">Every change asks you to confirm and is recorded in the audit log. You can't disable or
+        change the role of your own account.</p>
+      <div id="accounts-message" aria-live="polite"></div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="visually-hidden">User accounts</caption>
+          <thead>
+            <tr>
+              <th scope="col">Username</th>
+              <th scope="col">Role</th>
+              <th scope="col">Status</th>
+              <th scope="col">Created</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="account-rows">
+            <tr><td class="empty" colspan="5">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="card" aria-labelledby="users-heading">
       <h2 id="users-heading">Create user</h2>
       <div id="user-message" aria-live="polite"></div>
