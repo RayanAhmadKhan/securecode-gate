@@ -270,7 +270,7 @@ function setUpUserForm() {
     }
     submit.disabled = true;
     try {
-      const user = await api.post("/api/admin/users", { username: values.username, password: values.password, role: values.role });
+      const user = await api.post("/api/admin/users", { username: values.username, password: values.password, role: values.role, confirm: true });
       form.reset();
       showMessage(message, "success", `Created user ${user.username} with the ${user.role} role.`);
       loadAudit();

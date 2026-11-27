@@ -10,6 +10,10 @@ from backend.app.db.timeutil import from_iso, to_iso, utcnow
 
 ROLES = ("admin", "analyst", "viewer")
 
+# An admin-disabled account is a lock that never expires: the login check (is_locked) refuses it
+# like any locked account, and a wrong password can't reset it (locked accounts don't count tries).
+DISABLED_UNTIL = "9999-12-31T00:00:00Z"
+
 
 @dataclass(frozen=True)
 class User:
@@ -23,6 +27,16 @@ class User:
 
     def is_locked(self, now: datetime) -> bool:
         return self.locked_until is not None and from_iso(self.locked_until) > now
+
+    @property
+    def is_disabled(self) -> bool:
+        return self.locked_until == DISABLED_UNTIL
+
+    def status(self, now: datetime) -> str:
+        """"disabled" by an admin, "locked" after too many wrong passwords, else "active"."""
+        if self.is_disabled:
+            return "disabled"
+        return "locked" if self.is_locked(now) else "active"
 
     def public(self) -> dict[str, str]:
         """The only user fields ever sent to clients (never the password hash)."""
@@ -38,6 +52,10 @@ _GET_BY_ID = (
 _GET_BY_USERNAME = (
     "SELECT id, username, password_hash, role, failed_logins, locked_until, created_at "
     "FROM users WHERE username = ?"
+)
+_LIST_ALL = (
+    "SELECT id, username, password_hash, role, failed_logins, locked_until, created_at "
+    "FROM users ORDER BY created_at, username"
 )
 
 
@@ -102,3 +120,45 @@ def reset_failed_logins(conn: sqlite3.Connection, user_id: str) -> None:
         "UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?", (user_id,)
     )
     conn.commit()
+
+
+# --- admin account management (api/admin.py) --------------------------------------------------
+
+
+def list_users(conn: sqlite3.Connection) -> list[User]:
+    return [User(**dict(row)) for row in conn.execute(_LIST_ALL).fetchall()]
+
+
+def set_disabled(conn: sqlite3.Connection, user_id: str, disabled: bool) -> None:
+    """Disable (a lock that never expires) or enable; either way the wrong-password count resets."""
+    conn.execute(
+        "UPDATE users SET locked_until = ?, failed_logins = 0 WHERE id = ?",
+        (DISABLED_UNTIL if disabled else None, user_id),
+    )
+    conn.commit()
+
+
+def set_role(conn: sqlite3.Connection, user_id: str, role: str) -> None:
+    if role not in ROLES:
+        raise ValueError(f"unknown role: {role}")
+    conn.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+    conn.commit()
+
+
+def set_password_hash(conn: sqlite3.Connection, user_id: str, password_hash: str) -> None:
+    """New password; clears a temporary lockout, but keeps an admin-disabled account disabled."""
+    conn.execute(
+        "UPDATE users SET password_hash = ?, failed_logins = 0, "
+        "locked_until = CASE WHEN locked_until = ? THEN locked_until ELSE NULL END WHERE id = ?",
+        (password_hash, DISABLED_UNTIL, user_id),
+    )
+    conn.commit()
+
+
+def count_enabled_admins(conn: sqlite3.Connection) -> int:
+    """Admins that are not disabled (a temporarily locked admin still counts: it will unlock)."""
+    row = conn.execute(
+        "SELECT COUNT(*) FROM users WHERE role = 'admin' AND (locked_until IS NULL OR locked_until != ?)",
+        (DISABLED_UNTIL,),
+    ).fetchone()
+    return int(row[0])

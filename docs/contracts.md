@@ -272,7 +272,8 @@ Rules:
 
 Actions (exact strings): `login.success`, `login.failure`, `logout`, `scan.submit`, `scan.rejected`,
 `scan.completed`, `scan.failed`, `finding.suppress`, `finding.unsuppress`, `report.export`,
-`config.change`, `user.create`, `access.denied`, `ratelimit.hit`.
+`config.change`, `user.create`, `user.disable`, `user.enable`, `user.role_change`,
+`user.password_reset`, `access.denied`, `ratelimit.hit`.
 
 Never put passwords, tokens, session ids, or raw secrets in `details_json`.
 
@@ -310,7 +311,8 @@ Example (as returned by `GET /api/admin/audit`):
 | GET | /scans/{id}/report?format=json\|sarif | analyst, admin (rate limited: 30/min per user) |
 | GET / PUT | /admin/rules | admin |
 | GET | /admin/audit?action=&actor=&limit= | admin |
-| POST | /admin/users | admin |
+| GET / POST | /admin/users | admin |
+| POST | /admin/users/{id}/disable, /enable, /role, /password | admin |
 
 All POST/PUT requests need the `X-CSRF-Token` header (except `/auth/login`, which has no session yet).
 
@@ -551,11 +553,36 @@ Each event includes `actor_username`.
 ### POST /api/admin/users
 Request:
 ```json
-{"username": "viewer2", "password": "a-long-unique-passphrase", "role": "viewer"}
+{"username": "viewer2", "password": "a-long-unique-passphrase", "role": "viewer", "confirm": true}
 ```
 Username 3–32 chars `[A-Za-z0-9_.-]`; password at least 12 characters and at most 72 bytes;
-role one of the three roles; no other fields.
+role one of the three roles; `confirm` must be `true`; no other fields.
 Response `201`: `{"id": "...", "username": "viewer2", "role": "viewer", "created_at": "..."}`.
 Usernames are unique **ignoring case** (`Admin` is refused if `admin` exists) →
 `422 VALIDATION_ERROR` "That username is already taken.". Audit `user.create` with username and
 role only (never the password).
+
+### GET /api/admin/users
+Response `200`: `{"items": [{"id", "username", "role", "created_at", "status"}]}`, oldest first.
+`status` is `active`, `locked` (too many wrong passwords; lifts by itself) or `disabled` (by an
+admin). Never the password hash.
+
+### Account changes: POST /api/admin/users/{id}/disable · /enable · /role · /password
+High-impact, so every request needs `"confirm": true` (and the CSRF header). Bodies:
+`/disable` and `/enable` `{"confirm": true}`; `/role` `{"role": "viewer|analyst|admin", "confirm": true}`;
+`/password` `{"password": "...", "confirm": true}` (same password policy as creation).
+Response `200`: the user as in the list. Unknown id → generic `404 NOT_FOUND`.
+
+| Endpoint | Effect | Audit (details) |
+|---|---|---|
+| `/disable` | Sign-in refused (`423 ACCOUNT_LOCKED`), and every session of the account ends at once | `user.disable` (`username`, `role`, `signed_out`) |
+| `/enable` | Clears an admin disable or a lockout, and the wrong-password count | `user.enable` (`username`, `was`) |
+| `/role` | New role from the account's next request (no sign-out needed) | `user.role_change` (`username`, `from`, `to`) |
+| `/password` | New password; every session ends; clears a lockout but not a disable | `user.password_reset` (`username`, `signed_out`), never the password |
+
+Refused with `422 VALIDATION_ERROR`:
+- disabling or changing the role of **your own** account (a password reset of your own account is
+  allowed and signs you out);
+- disabling or demoting the **last enabled admin**;
+- a change that changes nothing (already disabled, already active, the same role);
+- a password that breaks the policy.
